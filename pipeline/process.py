@@ -1,12 +1,12 @@
 from pipeline.base import PipelineStage
 
 # (minimum, maximum); None means there is no limit on that side.
-# Placeholder values: confirm them for your fish species.
+# Starting values for warm-water fish such as tilapia (see README).
 DEFAULT_LIMITS = {
     "ph": (6.5, 8.5),
     "dissolved_oxygen": (4.0, None),
-    "temperature": (26, 32),
-    "salinity": (10, 25),
+    "temperature": (22, 32),
+    "salinity": (None, 25),
 }
 
 

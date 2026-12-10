@@ -28,6 +28,11 @@ class TestProcess(unittest.TestCase):
         result = ProcessStage().run([self.reading])
         self.assertIn("High ph", result[0]["alerts"][0])
 
+    def test_missing_value(self):
+        del self.reading["ph"]
+        with self.assertRaises(KeyError):
+            find_alerts(self.reading)
+
 
 if __name__ == "__main__":
     unittest.main()
