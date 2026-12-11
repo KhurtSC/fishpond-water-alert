@@ -1,3 +1,4 @@
+import json
 import time
 import unittest
 from unittest.mock import patch
@@ -30,6 +31,8 @@ class TestWeather(unittest.TestCase):
             with self.subTest(status=status):
                 answer = requests.Response()
                 answer.status_code = status
+                # Good data, so only the status can cause the refusal.
+                answer._content = json.dumps(FAKE).encode()
                 fake_get.return_value = answer
                 self.assertEqual(weather.get_weather(), weather.UNAVAILABLE)
 
