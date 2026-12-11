@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}AI slop comparison{% endblock %}
+{# One screen, before and after, on a desktop and a phone. #}
+{% macro pair(title, name) %}
+  <h2>{{ title }}</h2>
+  <div class="compare">
+    {% for folder, label in [('before', 'Before: first AI version'), ('after', 'After: final version')] %}
+    <figure class="panel">
+      <figcaption class="panel-head"><h3>{{ label }}</h3></figcaption>
+      <div class="shots">
+        <img src="{{ url_for('pages.screenshot', name=folder ~ '/' ~ name ~ '_desktop-1536x730.png') }}" alt="{{ title }} on a desktop. {{ label }}" width="1536" height="730" loading="lazy">
+        <img src="{{ url_for('pages.screenshot', name=folder ~ '/' ~ name ~ '_mobile-390.png') }}" alt="{{ title }} on a phone. {{ label }}" width="390" height="844" loading="lazy">
+      </div>
+    </figure>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>AI slop comparison</h1>
+      <p class="lead">The first version an AI made, and what we changed afterwards.</p>
+    </div>
+  </div>
+  <p class="note">{{ icon('info') }}<span>The first version is kept in the <code>ai-slop</code> Git branch and is never deployed. Its prompt was detailed and it reused our own models and database code, so its validation and security were already the same as in the final version. Most of our changes are in the screens.</span></p>
+
+  {{ pair('Main screen: Dashboard', '1-dashboard') }}
+  {{ pair('One feature: Alerts', '2-alerts') }}
+
+  <h2>Comparison</h2>
+  <div class="table-wrap">
+  <table class="cards">
+    <caption class="sr">The first AI version compared with the final version</caption>
+    <thead><tr><th scope="col">Point</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+    <tbody>
+    {% for point, before, after in rows %}
+      <tr>
+        <td class="card-title" data-label="Point">{{ point }}</td>
+        <td class="wrap" data-label="Before">{{ before }}</td>
+        <td class="wrap" data-label="After">{{ after }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Measured on December 12, 2026 on one laptop with the sample data. Times are the middle value of 15 requests.</p>
+{% endblock %}

@@ -1,5 +1,5 @@
 Command: python -W ignore::ResourceWarning -m unittest discover -s tests -v
-Date: 2026-12-12, Python 3.13.7
+Date: 2026-12-12, Python 3.14.7
 
 test_blank_rows_are_skipped (test_acquire.TestAcquire.test_blank_rows_are_skipped) ... ok
 test_empty_folder (test_acquire.TestAcquire.test_empty_folder) ... ok
@@ -157,6 +157,11 @@ test_edit_missing_pond_is_404 (test_pages.TestPonds.test_edit_missing_pond_is_40
 test_edit_pond (test_pages.TestPonds.test_edit_pond) ... ok
 test_list (test_pages.TestPonds.test_list) ... ok
 test_pond_with_readings_is_kept (test_pages.TestPonds.test_pond_with_readings_is_kept) ... ok
+test_architecture_needs_no_login (test_pages.TestProjectPages.test_architecture_needs_no_login) ... ok
+test_compare_has_every_point (test_pages.TestProjectPages.test_compare_has_every_point) ... ok
+test_compare_needs_login (test_pages.TestProjectPages.test_compare_needs_login) ... ok
+test_every_compare_picture_exists (test_pages.TestProjectPages.test_every_compare_picture_exists) ... ok
+test_screenshots_stay_in_their_folder (test_pages.TestProjectPages.test_screenshots_stay_in_their_folder) ... ok
 test_add_reading_without_alert (test_pages.TestReadings.test_add_reading_without_alert) ... ok
 test_bad_date_filter_shows_error (test_pages.TestReadings.test_bad_date_filter_shows_error) ... ok
 test_date_filter (test_pages.TestReadings.test_date_filter) ... ok
@@ -250,6 +255,6 @@ test_success (test_weather.TestWeather.test_success) ... ok
 test_timeout (test_weather.TestWeather.test_timeout) ... ok
 
 ----------------------------------------------------------------------
-Ran 247 tests in 24.023s
+Ran 252 tests in 14.310s
 
 OK

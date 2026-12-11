@@ -23,6 +23,8 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
+    send_from_directory,
     session,
     url_for,
 )
@@ -69,6 +71,7 @@ RUNS_SHOWN = 10  # newest pipeline runs in the history table
 # Full paths, so the server may be started from any folder.
 PIPELINE_SOURCE = Path(__file__).with_name("data") / "raw"
 PIPELINE_OUTPUT = Path(__file__).with_name("data") / "processed"
+DOCS = Path(__file__).with_name("docs")
 
 
 # ---------- Shared helpers ----------
@@ -839,3 +842,76 @@ def pipeline_run():
     else:
         flash("Pipeline run finished.", "ok")
     return redirect(url_for("pages.pipeline_page"))
+
+
+# ---------- About the project ----------
+
+# (point, before, after). "Before" is the ai-slop branch. The numbers come from
+# running both versions with the same sample data.
+COMPARISON = [
+    (
+        "Code structure",
+        "One pages.py. Screen parts are repeated in the templates",
+        "Shared screen parts in _ui.html, and number and alert formats in display.py",
+    ),
+    (
+        "Readability",
+        "Shorter: 540 lines in pages.py and no JavaScript",
+        "Longer: about 900 lines in pages.py and 441 in app.js, in named sections",
+    ),
+    (
+        "Validation",
+        "Forms and CSV rows are checked on the server",
+        "Same checks. The new date filters are checked too",
+    ),
+    (
+        "Error handling",
+        "A wrong address shows plain text without a menu",
+        "A wrong address shows a normal page with the menu",
+    ),
+    (
+        "Security",
+        "Roles, hashed passwords, form tokens and safe SQL",
+        "Same. The new sort links only accept a fixed list of columns",
+    ),
+    (
+        "Accessibility",
+        "Labels, skip link and alt text, but alerts are plain text",
+        "Also an icon and a word for each alert level, and limits on keyboard focus",
+    ),
+    (
+        "Responsiveness",
+        "On a phone the menu fills three rows and the alert text is cut off",
+        "On a phone the menu is one button and each alert fits the screen",
+    ),
+    (
+        "Performance",
+        "Dashboard: 4 KB of HTML in 3 ms, then four chart images",
+        "Dashboard: 21 KB of HTML in 4 ms, then one small JSON file for the charts",
+    ),
+    ("Tests", "205 tests, all pass", "252 tests, all pass"),
+    (
+        "Documentation",
+        "Short README. Its pipeline link was broken",
+        "Full README, pipeline document, architecture page and UI changelog",
+    ),
+]
+
+
+@pages.get("/architecture")
+def architecture():
+    """Send docs/architecture.html. It has no private data, so no login."""
+    return send_file(DOCS / "architecture.html")
+
+
+@pages.get("/compare")
+@login_required
+def compare():
+    return render_template("compare.html", rows=COMPARISON)
+
+
+@pages.get("/screenshots/<path:name>")
+@login_required
+def screenshot(name):
+    """Send one picture. Flask refuses a name that leaves the folder."""
+    return send_from_directory(DOCS / "screenshots", name)
