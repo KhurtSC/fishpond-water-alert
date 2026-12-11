@@ -1,0 +1,17 @@
+# Settings for Render (https://render.com). No secrets belong in this file.
+services:
+  - type: web
+    name: fishpond-water-alert
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # One worker, because SQLite allows only one writer at a time and the
+    # sample data must be added by one process. gunicorn reads Render's PORT.
+    startCommand: gunicorn app:app --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      # Render creates a random key, so it is never stored in Git.
+      - key: SECRET_KEY
+        generateValue: true
