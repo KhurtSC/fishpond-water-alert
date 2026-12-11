@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_ui.html" import alert_bar, icon, pond_select, time %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="lead">
+        {%- if not ponds %}Add a pond to get started.
+        {%- elif in_alarm %}{{ in_alarm }} of {{ ponds|length }} ponds need attention.
+        {%- elif last_reading %}All ponds with readings are within their limits.
+        {%- else %}No readings yet.{% endif -%}
+      </p>
+    </div>
+    <section class="weather" aria-label="Weather today">
+      {% if weather.ok %}
+      <span class="weather-item">{{ icon('sun') }}<span><strong>{{ weather.max_temperature }} °C</strong> high</span></span>
+      <span class="weather-item">{{ icon('rain') }}<span><strong>{{ weather.rain_mm }} mm</strong> rain</span></span>
+      {% else %}
+      <span class="weather-item">{{ icon('info') }}{{ weather.message }}</span>
+      {% endif %}
+      <span class="muted small">{% if weather.place %}{{ weather.place }}{% endif %}{% if weather.date %}, {{ weather.date }}<br>{% endif %}Source: Open-Meteo</span>
+    </section>
+  </div>
+
+  <ul class="stats">
+    <li class="stat-lead {{ 'has-critical' if critical_count }}"><a href="{{ url_for('pages.alerts') }}" aria-label="Open alerts: {{ open_count }}, {{ critical_count }} critical">
+      <span class="stat-label">Open alerts</span>
+      <span class="stat-value">{{ open_count }}</span>
+      <span class="stat-note {{ 'is-danger' if critical_count }}">{% if critical_count %}{{ icon('critical') }}{% endif %}{{ critical_count }} critical</span>
+    </a></li>
+    <li class="stat-lead"><a href="{{ url_for('pages.readings') }}">
+      <span class="stat-label">Last reading</span>
+      <span class="stat-value">{{ last_reading|ago if last_reading else 'None' }}</span>
+      <span class="stat-note">{% if last_reading %}{{ time(last_reading) }}{% else %}no readings yet{% endif %}</span>
+    </a></li>
+    <li><a href="{{ url_for('pages.ponds') }}">
+      <span class="stat-label">Ponds in alarm</span>
+      <span class="stat-value">{{ in_alarm }}</span>
+      <span class="stat-note {{ 'is-warning' if in_alarm }}">{% if in_alarm %}{{ icon('alert') }}{% endif %}of {{ ponds|length }} ponds</span>
+    </a></li>
+    <li><a href="{{ url_for('pages.ponds') }}">
+      <span class="stat-label">Ponds OK</span>
+      <span class="stat-value">{{ ponds_ok }}</span>
+      <span class="stat-note {{ 'is-success' if ponds_ok }}">{% if ponds_ok %}{{ icon('check') }}{% endif %}{% if ponds_unread %}{{ ponds_unread }} without readings{% else %}without open alerts{% endif %}</span>
+    </a></li>
+  </ul>
+
+  {% if ponds %}
+  <div class="overview">
+    <section class="panel" aria-labelledby="ponds-h">
+      <div class="panel-head">
+        <h2 id="ponds-h">Your ponds</h2>
+        <span class="muted small">Select a pond to see its trends</span>
+      </div>
+      {% for location, members in ponds|groupby('location') %}
+      <div class="farm">
+        <h3>{{ location }}</h3>
+        <ul>
+          {% for pond in members %}
+          <li><a class="pond-tile {{ 'is-danger' if pond.critical else 'is-warning' if pond.open_alerts else 'is-success' if pond.recorded_at else 'is-neutral' }}"
+                 href="{{ url_for('home', pond=pond.id) }}#trends-h" data-pond="{{ pond.id }}" {% if pond.id == pond_id %}aria-current="true"{% endif %}>
+            <strong>{{ pond.name }}</strong>
+            <span class="pond-state">
+              {%- if pond.worst %}{{ icon('critical' if pond.critical else 'alert') }}{% if pond.worst.measure %}{{ pond.worst.short }} {{ pond.worst.value }}{% else %}{{ pond.open_alerts }} open{% endif %}
+              {%- elif pond.recorded_at %}{{ icon('check') }}OK
+              {%- else %}{{ icon('minus') }}No data{% endif -%}
+            </span>
+          </a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </section>
+
+    <section class="panel" aria-labelledby="alerts-h">
+      <div class="panel-head">
+        <h2 id="alerts-h">Newest alerts</h2>
+        {% if alerts %}<a href="{{ url_for('pages.alerts') }}">See all</a>{% endif %}
+      </div>
+      {% if alerts %}
+      <ul class="feed">
+        {% for alert in alerts %}
+        <li class="{{ 'is-danger' if alert.critical else 'is-warning' }}">
+          {{ icon('critical' if alert.critical else 'alert') }}<span class="sr">{{ 'Critical' if alert.critical else 'Warning' }}:</span>
+          <div>
+            <strong>{{ alert.title or alert.text }}</strong>
+            <span class="muted small">{{ alert.pond }}, {{ time(alert.recorded_at) }}</span>
+          </div>
+          {% if alert.measure %}
+          <div class="feed-value"><strong>{{ alert.value }}</strong><span class="muted small">{{ alert.limit }} {{ alert.unit }}</span></div>
+          {{ alert_bar(alert) }}
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty">{{ icon('check') }}<p>No open alerts. All readings are within their limits.</p></div>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+
+  <section aria-labelledby="trends-h">
+    {% if pond_id %}
+    <div class="section-head">
+      <div>
+        <h2 id="trends-h">Trends</h2>
+        <p class="muted small">The shaded band is the safe range. Red diamonds are outside it.
+          <a href="{{ url_for('pages.readings', pond=pond_id) }}" data-readings-link>See the values in a table</a></p>
+      </div>
+      <form method="get" class="filters" data-charts="{{ url_for('pages.chart_data', pond_id=0) }}">
+        {{ pond_select(ponds, pond_id, all=false) }}
+        <noscript><button type="submit">Show</button></noscript>
+      </form>
+    </div>
+    <div class="charts">
+      {% for key in measures %}
+      {% set name, short, unit, decimals = MEASURE_INFO[key] %}
+      <figure class="panel chart" data-measure="{{ key }}" data-name="{{ name }}" data-unit="{{ unit }}" data-decimals="{{ decimals }}">
+        <figcaption>
+          <h3>{{ name }}</h3>
+          <p class="chart-latest" data-latest></p>
+        </figcaption>
+        <div class="plot" data-plot></div>
+        <noscript><img src="{{ url_for('pages.chart', pond_id=pond_id, measure=key, theme='light') }}" alt="Line chart of {{ name }} for the selected pond over its latest readings" width="900" height="450"></noscript>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}
+    <h2 id="trends-h">Trends</h2>
+    <p>There are no ponds yet.</p>
+    {% endif %}
+  </section>
+{% endblock %}

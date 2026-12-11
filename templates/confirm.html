@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Please confirm{% endblock %}
+{% block content %}
+  <h1>Please confirm</h1>
+  <form method="post" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p>{{ message }}</p>
+    <p>This cannot be undone.</p>
+    <div class="button-row">
+      <button type="submit" class="danger">Yes, delete</button>
+      <a class="button secondary" href="{{ cancel_url }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
+from time import perf_counter
 
 from pipeline.acquire import AcquireStage
 from pipeline.clean import CleanStage
@@ -27,11 +28,17 @@ def run_pipeline(source="data/raw", output="data/processed"):
 
     for stage in stages:
         records_in = len(data) if isinstance(data, list) else None
+        started = perf_counter()
         try:
             data = stage.run(data)
         except (CsvFileError, OSError) as error:
             log["stages"].append(
-                {"name": stage.name, "status": "failed", "message": str(error)}
+                {
+                    "name": stage.name,
+                    "status": "failed",
+                    "message": str(error),
+                    "seconds": round(perf_counter() - started, 4),
+                }
             )
             break
         if records_in is None:
@@ -43,6 +50,7 @@ def run_pipeline(source="data/raw", output="data/processed"):
                 "records_in": records_in,
                 "records_out": len(data),
                 "errors": records_in - len(data),
+                "seconds": round(perf_counter() - started, 4),
             }
         )
 

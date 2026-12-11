@@ -15,7 +15,7 @@ def find_alerts(reading, limits=DEFAULT_LIMITS):
     alerts = []
     for field, (low, high) in limits.items():
         value = reading[field]
-        label = field.replace("_", " ")
+        label = "pH" if field == "ph" else field.replace("_", " ")
         if low is not None and value < low:
             alerts.append(f"Low {label}: {value} (minimum {low})")
         elif high is not None and value > high:

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} user{% endblock %}
+{% block content %}
+  <h1>{{ 'Edit' if editing else 'Add' }} user</h1>
+  <form method="post" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p><label for="username">Username</label>
+       <input id="username" name="username" value="{{ values.get('username', '') }}" maxlength="30" autocomplete="off" required></p>
+    <p><label for="full_name">Full name</label>
+       <input id="full_name" name="full_name" value="{{ values.get('full_name', '') }}" maxlength="60" required></p>
+    <p><label for="role">Role</label>
+       <select id="role" name="role">
+         <option value="caretaker" {% if values.get('role') == 'caretaker' %}selected{% endif %}>Caretaker</option>
+         <option value="operator" {% if values.get('role') == 'operator' %}selected{% endif %}>Operator</option>
+       </select></p>
+    <p><label for="password">Password (at least 8 characters){% if editing %}. Leave empty to keep the old one{% endif %}</label>
+       <input id="password" name="password" type="password" autocomplete="new-password" {% if not editing %}required{% endif %}></p>
+    <div class="button-row">
+      <button type="submit">Save</button>
+      <a class="button secondary" href="{{ url_for('pages.users') }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

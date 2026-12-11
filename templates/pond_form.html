@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} pond{% endblock %}
+{% block content %}
+  <h1>{{ 'Edit' if editing else 'Add' }} pond</h1>
+  <form method="post" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p><label for="name">Name</label>
+       <input id="name" name="name" value="{{ values.get('name', '') }}" maxlength="60" required></p>
+    <p><label for="location">Location</label>
+       <input id="location" name="location" value="{{ values.get('location', '') }}" maxlength="60" required></p>
+    <p><label for="fish_species">Fish species</label>
+       <input id="fish_species" name="fish_species" value="{{ values.get('fish_species', '') }}" maxlength="60" required></p>
+    <div class="button-row">
+      <button type="submit">Save</button>
+      <a class="button secondary" href="{{ url_for('pages.ponds') }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

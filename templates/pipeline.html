@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_ui.html" import badge, icon, time %}
+{% block title %}Pipeline{% endblock %}
+{% macro stage_badge(status) %}
+{% if status == 'ok' %}{{ badge('success', 'Success', 'check') }}
+{% elif status == 'failed' %}{{ badge('danger', 'Failed', 'critical') }}
+{% else %}{{ badge('neutral', 'Not run', 'minus') }}{% endif %}
+{% endmacro %}
+{% macro duration(seconds) %}
+{% if seconds is undefined or seconds is none %}<span class="muted">not timed</span>
+{% elif seconds < 1 %}{{ '%.1f'|format(seconds * 1000) }} ms{% else %}{{ '%.1f'|format(seconds) }} s{% endif %}
+{% endmacro %}
+{% macro count(value) %}{% if value is undefined or value is none %}<span class="muted">—</span>{% else %}{{ value }}{% endif %}{% endmacro %}
+{% block content %}
+  <div class="page-head">
+    <h1>Pipeline</h1>
+    <form method="post" action="{{ url_for('pages.pipeline_run') }}" data-run>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">{{ icon('play') }}Run now</button>
+    </form>
+  </div>
+  <p class="note">{{ icon('info') }}<span>A run checks the files in <code>data/raw</code> and writes the result to <code>data/processed</code>. It does not add readings or alerts to the other pages; use <a href="{{ url_for('pages.reading_upload') }}">Upload CSV</a> for that.</span></p>
+
+  {% set run = runs[0] if runs else none %}
+  {% if run %}
+  <h2>Last run: {{ time(run.run_at) }}</h2>
+  <p class="muted">{{ run.run_at|ago }} · total run time: {{ duration(run.seconds) }} · {{ run.rejected|length }} row(s) rejected</p>
+  {% else %}
+  <div class="empty">{{ icon('clock') }}<p>The pipeline has not run yet. Press “Run now” to start the first run.</p></div>
+  <h2>Stages</h2>
+  {% endif %}
+  <ol class="stages">
+    {% for stage in (run.stages if run else empty_stages) %}
+    <li class="stage is-{{ {'ok': 'success', 'failed': 'danger'}.get(stage.status, 'neutral') }}">
+      <h3>{{ stage.title }}</h3>
+      <p class="muted small">{{ stage.about }}</p>
+      <p data-stage-status>{{ stage_badge(stage.status) }}</p>
+      {% if stage.message %}<p>{{ stage.message }}</p>{% endif %}
+      {% if run and stage.status != 'not run' %}
+      <dl>
+        <div><dt>In</dt><dd>{{ count(stage.records_in) }}</dd></div>
+        <div><dt>Out</dt><dd>{{ count(stage.records_out) }}</dd></div>
+        <div><dt>Time</dt><dd>{{ duration(stage.seconds) }}</dd></div>
+      </dl>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if run %}
+  {% if run.rejected %}
+  <h2>Rejected rows</h2>
+  <ul>{% for reason in run.rejected %}<li>{{ reason|fix_ph }}</li>{% endfor %}</ul>
+  {% endif %}
+  <h2>Run history</h2>
+  <div class="table-wrap">
+  <table class="cards">
+    <caption class="sr">Newest pipeline runs</caption>
+    <thead><tr><th scope="col">Started</th><th scope="col">Result</th><th scope="col" class="num">Records in</th><th scope="col" class="num">Records out</th><th scope="col" class="num">Rejected</th><th scope="col" class="num">Run time</th></tr></thead>
+    <tbody>
+    {% for r in runs %}
+      <tr>
+        <td class="card-title" data-label="Started">{{ time(r.run_at) }}</td>
+        <td data-label="Result">{{ stage_badge('failed' if r.failed else 'ok') }}</td>
+        <td class="num" data-label="Records in">{{ count(r.records_in) }}</td>
+        <td class="num" data-label="Records out">{{ count(r.records_out) }}</td>
+        <td class="num" data-label="Rejected">{{ r.rejected|length }}</td>
+        <td class="num" data-label="Run time">{{ duration(r.seconds) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+{% endblock %}

@@ -26,7 +26,7 @@ class TestProcess(unittest.TestCase):
     def test_high_ph(self):
         self.reading["ph"] = 9.4
         result = ProcessStage().run([self.reading])
-        self.assertIn("High ph", result[0]["alerts"][0])
+        self.assertIn("High pH", result[0]["alerts"][0])
 
     def test_missing_value(self):
         del self.reading["ph"]

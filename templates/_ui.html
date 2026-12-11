@@ -1,0 +1,118 @@
+{# Small pieces used by several pages. #}
+
+{# Icons are decoration: the text beside them carries the meaning. #}
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  {%- if name == 'alert' %}<path d="M12 3.5 2.5 20h19L12 3.500ZM12 10v4.500M12 17.200v.1"/>
+  {%- elif name == 'critical' %}<path d="M8 2.800h8L21.2 8v8L16 21.200H8L2.8 16V8L8 2.800ZM12 7.500v5.500M12 16.200v.1"/>
+  {%- elif name == 'check' %}<circle cx="12" cy="12" r="9.2"/><path d="m8 12.3 2.8 2.800L16 9.5"/>
+  {%- elif name == 'clock' %}<circle cx="12" cy="12" r="9.2"/><path d="M12 7v5.300l3.3 2"/>
+  {%- elif name == 'info' %}<circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.500M12 7.600v.1"/>
+  {%- elif name == 'minus' %}<circle cx="12" cy="12" r="9.2"/><path d="M8 12h8"/>
+  {%- elif name == 'calendar' %}<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.800V7M16 2.800V7"/>
+  {%- elif name == 'print' %}<path d="M7 8.500V3.500h10v5M7 17H3.500V8.500h17V17H17M7 14h10v6.500H7V14Z"/>
+  {%- elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.5 12H5M19 12h2.500M5.3 5.3 7 7M17 17l1.7 1.700M5.3 18.7 7 17M17 7l1.7-1.7"/>
+  {%- elif name == 'rain' %}<path d="M7 15.500a4.3 4.3 0 0 1-.3-8.6 5.8 5.8 0 0 1 11 1.2 3.8 3.8 0 0 1-.4 7.400H7ZM8.5 18.500l-1 2.500M12.5 18.500l-1 2.500M16.5 18.500l-1 2.5"/>
+  {%- elif name == 'edit' %}<path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4"/>
+  {%- elif name == 'delete' %}<path d="M4.5 7h15M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5"/>
+  {%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+  {%- elif name == 'upload' %}<path d="M12 16V4.500M7 9l5-5 5 5M4 16v4h16v-4"/>
+  {%- elif name == 'download' %}<path d="M12 4v11.500M7 11l5 5 5-5M4 16v4h16v-4"/>
+  {%- elif name == 'play' %}<path d="M7.5 4.500v15l12-7.5-12-7.500Z"/>
+  {%- elif name == 'logout' %}<path d="M14 4H5v16h9M10 12h10.500M16.5 8l4 4-4 4"/>
+  {%- elif name == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
+  {%- endif %}
+</svg>
+{%- endmacro %}
+
+{# A status badge has an icon and a word, so it never depends on colour. #}
+{% macro badge(kind, text, icon_name) -%}
+<span class="badge {{ kind }}">{{ icon(icon_name) }}{{ text }}</span>
+{%- endmacro %}
+
+{% macro severity(alert) -%}
+{% if alert.critical %}{{ badge('danger', 'Critical', 'critical') }}{% else %}{{ badge('warning', 'Warning', 'alert') }}{% endif %}
+{%- endmacro %}
+
+{# Green is the safe range, the tick is the limit and the diamond is the value,
+   as in the charts. Decoration: the numbers beside it say the same. #}
+{% macro alert_bar(alert) -%}
+{% set value, limit = alert.value_percent, alert.limit_percent %}
+{% set low = value < limit %}
+<svg class="bar" aria-hidden="true" focusable="false">
+  <rect class="bar-track" width="100%" height="4" y="6" rx="2"/>
+  <rect class="bar-safe" x="{{ limit if low else 0 }}%" width="{{ (100 - limit)|round(1) if low else limit }}%" height="4" y="6" rx="2"/>
+  <rect class="bar-over" x="{{ value if low else limit }}%" width="{{ (value - limit)|abs|round(1) }}%" height="4" y="6"/>
+  <rect class="bar-limit" x="{{ limit }}%" width="2" height="14" y="1"/>
+  <svg x="{{ value }}%" overflow="visible"><path class="bar-value" d="M0 1l7 7-7 7-7-7Z"/></svg>
+</svg>
+{%- endmacro %}
+
+{# The measure, the value and the limit, with a bar. #}
+{% macro alert_detail(alert) -%}
+{% if alert.measure %}
+<div class="reading">
+  <span class="reading-title">{{ alert.title }}</span>
+  <span class="reading-value"><strong>{{ alert.value }}</strong> / {{ alert.limit }} {{ alert.unit }}</span>
+  {{ alert_bar(alert) }}
+</div>
+{% else %}<div class="reading">{{ alert.text }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro time(value) -%}
+<time datetime="{{ value }}">{{ value|short_time }}</time>
+{%- endmacro %}
+
+{# One measured value in a table cell, marked when it has an alert. #}
+{% macro value_cell(row, measure) -%}
+{% set alert = row.outside.get(measure) %}
+<td class="num" data-label="{{ MEASURE_INFO[measure][1] }}">
+  {%- if alert -%}
+  <span class="outside {{ 'danger' if alert.critical else 'warning' }}" tabindex="0" data-tip="{{ alert.title }}: {{ alert.limit }} {{ alert.unit }}">
+    {{- icon('critical' if alert.critical else 'alert') }}{{ row[measure]|number(measure) -}}
+    <span class="sr"> {{ alert.title }}, {{ alert.limit }} {{ alert.unit }}</span></span>
+  {%- else -%}{{ row[measure]|number(measure) }}{%- endif -%}
+</td>
+{%- endmacro %}
+
+{# A typed date. A native date input follows the computer's language, so it can
+   show 11/12/2026. This one always shows YYYY-MM-DD; the button opens the
+   native calendar (see app.js). #}
+{% macro date_field(id, label, value) -%}
+<div class="field">
+  <label for="{{ id }}">{{ label }}</label>
+  <div class="date-field">
+    <input id="{{ id }}" name="{{ id }}" type="text" inputmode="numeric" autocomplete="off" maxlength="10"
+           placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" title="Use the format YYYY-MM-DD" value="{{ value or '' }}">
+    <input class="date-native" type="date" tabindex="-1" aria-hidden="true">
+    <button type="button" class="secondary icon-button needs-js" data-calendar aria-label="Open the calendar for {{ label }}">{{ icon('calendar') }}</button>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro pond_select(ponds, pond_id, all=true) -%}
+<div class="field">
+  <label for="pond">Pond</label>
+  <select id="pond" name="pond">
+    {% if all %}<option value="">All ponds</option>{% endif %}
+    {% for pond in ponds %}
+    <option value="{{ pond.id }}" {% if pond.id == pond_id %}selected{% endif %}>{{ pond.name }}</option>
+    {% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{% macro pager(page, endpoint, args) -%}
+{% if page.total %}
+<nav class="pager" aria-label="Pages">
+  <span>Showing {{ page.start + 1 }}–{{ page.end }} of {{ page.total }}</span>
+  {% if page.count > 1 %}
+  <span class="pager-links">
+    {% if page.number > 1 %}<a class="button secondary" rel="prev" href="{{ url_for(endpoint, page=page.number - 1, **args) }}">Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.count }}</span>
+    {% if page.number < page.count %}<a class="button secondary" rel="next" href="{{ url_for(endpoint, page=page.number + 1, **args) }}">Next</a>{% endif %}
+  </span>
+  {% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}

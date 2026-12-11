@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}{{ status }}{% endblock %}
+{% block content %}
+  <div class="empty">
+    {{ icon('info') }}
+    <h1>{{ heading }}</h1>
+    <p>{{ message|fix_ph }}</p>
+    <a class="button" href="{{ url_for('home') }}">Go to the dashboard</a>
+  </div>
+{% endblock %}

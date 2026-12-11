@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_ui.html" import alert_detail, icon, pager, pond_select, severity, time %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+  {% set is_operator = user.role == 'operator' %}
+  {# Every form sends these, so you return to the same tab, filters and page. #}
+  {% set return_fields %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="back" value="{{ status }}">
+    <input type="hidden" name="pond" value="{{ filters.pond or '' }}">
+    <input type="hidden" name="measure" value="{{ filters.measure or '' }}">
+    <input type="hidden" name="page" value="{{ page.number }}">
+  {% endset %}
+  <h1>Alerts</h1>
+  <nav class="tabs" aria-label="Alert status">
+    {% for name, count in counts.items() %}
+    <a href="{{ url_for('pages.alerts', status=name, **filters) }}" {% if name == status %}aria-current="page"{% endif %}>{{ name|capitalize }} <span class="count">{{ count }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <form method="get" class="filters" data-autosubmit>
+    <input type="hidden" name="status" value="{{ status }}">
+    {{ pond_select(ponds, filters.pond) }}
+    <div class="field">
+      <label for="measure">Measure</label>
+      <select id="measure" name="measure">
+        <option value="">All measures</option>
+        {% for key, info in MEASURE_INFO.items() %}
+        <option value="{{ key }}" {% if key == filters.measure %}selected{% endif %}>{{ info[0] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <noscript><button type="submit">Filter</button></noscript>
+    {% if filters.pond or filters.measure %}<a class="button secondary" href="{{ url_for('pages.alerts', status=status) }}">Clear filters</a>{% endif %}
+  </form>
+
+  {% for group in groups %}
+  {% set pond = group.alerts[0].pond %}
+  <section class="alert-group" aria-labelledby="pond-{{ group.pond_id }}">
+    <div class="alert-group-head">
+      <h2 id="pond-{{ group.pond_id }}">{{ pond }}</h2>
+      <span class="muted">{{ group.total }} {{ status }}</span>
+      {% if is_operator and status == 'open' and group.total > 1 %}
+      <form method="post" action="{{ url_for('pages.pond_resolve_alerts', pond_id=group.pond_id) }}"
+            data-confirm="Mark {{ group.total }} open alert(s) of {{ pond }} as resolved?" data-accept-label="Yes, resolve">
+        {{ return_fields }}
+        <input type="hidden" name="last_id" value="{{ group.last_id }}">
+        <button type="submit" class="secondary">Resolve all<span class="sr"> for {{ pond }}</span></button>
+      </form>
+      {% endif %}
+    </div>
+    <ul class="alert-list">
+      {% for a in group.alerts %}
+      <li class="{{ 'is-danger' if a.critical else 'is-warning' }}">
+        {{ severity(a) }}
+        <span class="alert-where muted">{{ time(a.recorded_at) }}</span>
+        {{ alert_detail(a) }}
+        {% if is_operator %}
+        <form method="post" action="{{ url_for('pages.alert_status', alert_id=a.id) }}">
+          {{ return_fields }}
+          <input type="hidden" name="status" value="{{ 'open' if a.status == 'resolved' else 'resolved' }}">
+          <button type="submit" class="secondary">{{ 'Reopen' if a.status == 'resolved' else 'Resolve' }}<span class="sr"> {{ a.title or a.text }}, {{ pond }}</span></button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <div class="empty">{{ icon('check') }}<p>No {{ status }} alerts{% if filters.pond or filters.measure %} match these filters{% endif %}.</p></div>
+  {% endfor %}
+  {{ pager(page, 'pages.alerts', dict(status=status, **filters)) }}
+{% endblock %}
