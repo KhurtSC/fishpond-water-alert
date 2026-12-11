@@ -301,7 +301,6 @@ Every error has the same format:
 | GET, POST | `/login` | Login form |
 | POST | `/logout` | Ends the session |
 | GET | `/architecture` | Architecture page, no login needed |
-| GET | `/compare` | AI slop comparison, for logged-in users |
 
 ## 9. External APIs
 
@@ -391,9 +390,9 @@ Passwords are stored as salted scrypt hashes, never as plain text.
 python -m unittest discover -s tests -v
 ```
 
-All 252 tests pass. They cover the pipeline stages, models, exceptions, database, API, pages, report and a mocked weather call. They use a temporary database, so the real one is never changed.
+All 248 tests pass. They cover the pipeline stages, models, exceptions, database, API, pages, report and a mocked weather call. They use a temporary database, so the real one is never changed.
 
-![The end of the test output: 252 tests, OK](docs/screenshots/test-results.png)
+![The end of the test output: 248 tests, OK](docs/screenshots/test-results.png)
 
 Full output: [docs/test-results.txt](docs/test-results.txt)
 
@@ -427,17 +426,17 @@ The first version an AI made is kept in the `ai-slop` branch and is never deploy
 | Point | Before | After |
 |---|---|---|
 | Code structure | One pages.py. Screen parts are repeated in the templates | Shared screen parts in _ui.html, and number and alert formats in display.py |
-| Readability | Shorter: 540 lines in pages.py and no JavaScript | Longer: about 900 lines in pages.py and 441 in app.js, in named sections |
+| Readability | Shorter: 540 lines in pages.py and no JavaScript | Longer: about 850 lines in pages.py and 441 in app.js, in named sections |
 | Validation | Forms and CSV rows are checked on the server | Same checks. The new date filters are checked too |
 | Error handling | A wrong address shows plain text without a menu | A wrong address shows a normal page with the menu |
 | Security | Roles, hashed passwords, form tokens and safe SQL | Same. The new sort links only accept a fixed list of columns |
 | Accessibility | Labels, skip link and alt text, but alerts are plain text | Also an icon and a word for each alert level, and limits on keyboard focus |
 | Responsiveness | On a phone the menu fills three rows and the alert text is cut off | On a phone the menu is one button and each alert fits the screen |
 | Performance | Dashboard: 4 KB of HTML in 3 ms, then four chart images | Dashboard: 21 KB of HTML in 4 ms, then one small JSON file for the charts |
-| Tests | 205 tests, all pass | 252 tests, all pass |
+| Tests | 205 tests, all pass | 248 tests, all pass |
 | Documentation | Short README. Its pipeline link was broken | Full README, pipeline document, architecture page and UI changelog |
 
-Measured on December 12, 2026 on one laptop with the sample data. Times are the middle value of 15 requests. The `/compare` page also shows the phone pictures.
+Measured on December 12, 2026 on one laptop with the sample data. Times are the middle value of 15 requests. The phone pictures are in [docs/screenshots](docs/screenshots).
 
 ## 16. AI usage disclosure
 
@@ -445,7 +444,7 @@ Claude and Claude Code (Anthropic) helped with all parts of this project:
 
 - **Pipeline and weather:** planning the tasks and writing the pipeline, weather service, tests and documentation.
 - **Backend and data:** planning and writing the Flask app, database, login, API, domain classes, sample data, tests and deployment file.
-- **Pages and documentation:** writing the pages, styles, charts, daily report, Architecture page, Compare page, their tests and this README.
+- **Pages and documentation:** writing the pages, styles, charts, daily report, Architecture page, their tests and this README.
 
 The team chose the features and role permissions, and is responsible for reviewing, testing and understanding the code.
 
@@ -455,4 +454,4 @@ The team chose the features and role permissions, and is responsible for reviewi
 |---|---|---|
 | Khurt Calicdan | [KhurtSC](https://github.com/KhurtSC) | Member 1: Pipeline and Alerts |
 | King Charles Arwin C. Volante | [codew-kicha](https://github.com/codew-kicha) | Member 2: Backend, Data and Deployment |
-| Aizz27 | [Aizz27](https://github.com/Aizz27) | Member 3: Pages, Reports and Documentation |
+| Mark Allen Medrano | [Aizz27](https://github.com/Aizz27) | Member 3: Pages, Reports and Documentation |
