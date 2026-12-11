@@ -826,7 +826,9 @@ def pipeline_page():
 def pipeline_run():
     """Run the pipeline now and save its log."""
     try:
-        log = run_pipeline(PIPELINE_SOURCE, PIPELINE_OUTPUT)
+        log = run_pipeline(
+            PIPELINE_SOURCE, PIPELINE_OUTPUT, limits=get_limits(), save=save_readings
+        )
     except OSError:
         # run_pipeline() could not write its own log file.
         flash("The pipeline could not write its output files.", "error")
