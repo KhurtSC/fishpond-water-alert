@@ -58,7 +58,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% if user %}<footer>Fish Pond Water Quality Log and Alert System · <a href="{{ url_for('pages.architecture') }}">Architecture</a> · <a href="{{ url_for('pages.compare') }}">AI slop comparison</a></footer>{% endif %}
+  {% if user %}<footer>Fish Pond Water Quality Log and Alert System · <a href="{{ url_for('pages.architecture') }}">Architecture</a></footer>{% endif %}
 
   {% if user %}
   {# app.js opens this for every data-confirm. Without JavaScript the delete

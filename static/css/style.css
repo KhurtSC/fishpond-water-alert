@@ -360,12 +360,6 @@ dialog .button-row { justify-content: flex-end; margin-top: var(--space-4); }
 .stage dt { color: var(--text-muted); }
 .stage dd { margin: 0; }
 
-/* Compare page: the desktop and phone pictures of one version side by side */
-.compare { display: grid; gap: var(--space-4); }
-.compare figure { margin: 0; }
-.shots { display: grid; align-items: start; gap: var(--space-3); padding: var(--space-3); }
-.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-s); }
-
 /* ---------- 6. Tables ---------- */
 
 /* A wide table scrolls inside its own box; the first column stays in view. */
@@ -467,7 +461,6 @@ html:not(.js) .needs-js { display: none; }
   .alert-where { max-width: none; }
   .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stages { grid-template-columns: repeat(3, 1fr); }
-  .shots { grid-template-columns: 3fr 1fr; }
   .filters .field, .toolbar .field { flex: 0 1 auto; }
   .field select { min-width: 12rem; }
   .date-field input[type="text"] { width: 8.5rem; }
