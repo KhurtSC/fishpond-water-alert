@@ -7,6 +7,7 @@ from api import api
 from auth import auth, current_user, login_required
 from db import init_db  # importing db also loads the .env file
 from errors import register_error_handlers
+from scripts.seed import seed_if_empty
 
 app = Flask(__name__)
 app.config.update(
@@ -22,6 +23,7 @@ app.register_blueprint(api)
 register_error_handlers(app)
 
 init_db()
+seed_if_empty()
 
 
 @app.get("/health")
