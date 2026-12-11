@@ -3,8 +3,10 @@ import secrets
 
 from flask import Flask, jsonify, render_template_string
 
+from api import api
 from auth import auth, current_user, login_required
 from db import init_db  # importing db also loads the .env file
+from errors import register_error_handlers
 
 app = Flask(__name__)
 app.config.update(
@@ -14,7 +16,10 @@ app.config.update(
     # Stops other websites from sending POST requests as a logged-in user.
     SESSION_COOKIE_SAMESITE="Lax",
 )
+app.json.sort_keys = False  # keep the order used in each to_dict()
 app.register_blueprint(auth)
+app.register_blueprint(api)
+register_error_handlers(app)
 
 init_db()
 
@@ -27,7 +32,7 @@ def health():
 
 # TEMP: replace when Member 3 delivers the dashboard and navigation
 HOME_PAGE = """
-<p>Logged in as {{ user["full_name"] }} ({{ user["role"] }}).</p>
+<p>Logged in as {{ user.full_name }} ({{ user.role }}).</p>
 <form method="post" action="{{ url_for('auth.logout') }}">
   <button type="submit">Log out</button>
 </form>
