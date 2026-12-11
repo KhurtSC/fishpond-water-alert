@@ -1,19 +1,19 @@
 from functools import wraps
 
-from flask import (
-    Blueprint,
-    abort,
-    redirect,
-    render_template,
-    request,
-    session,
-    url_for,
-)
-from werkzeug.security import check_password_hash
+from flask import Blueprint, redirect, render_template, request, session, url_for
 
 from db import fetch_one
+from models.exceptions import AuthError, ForbiddenError
+from models.user import make_user
 
 auth = Blueprint("auth", __name__)
+
+
+def user_from_row(row):
+    """Turn a row of the users table into an Operator or a Caretaker."""
+    return make_user(
+        row["role"], row["username"], row["full_name"], row["password_hash"], row["id"]
+    )
 
 
 def current_user():
@@ -24,7 +24,8 @@ def current_user():
     """
     if "user_id" not in session:
         return None
-    return fetch_one("SELECT * FROM users WHERE id = ?", (session["user_id"],))
+    row = fetch_one("SELECT * FROM users WHERE id = ?", (session["user_id"],))
+    return user_from_row(row) if row else None
 
 
 def login_required(view):
@@ -33,7 +34,7 @@ def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         if current_user() is None:
-            abort(401)
+            raise AuthError("Please log in first.")
         return view(*args, **kwargs)
 
     return wrapper
@@ -47,20 +48,14 @@ def role_required(role):
         def wrapper(*args, **kwargs):
             user = current_user()
             if user is None:
-                abort(401)
-            if user["role"] != role:
-                abort(403)
+                raise AuthError("Please log in first.")
+            if user.role != role:
+                raise ForbiddenError(f"Only the {role} role may do this.")
             return view(*args, **kwargs)
 
         return wrapper
 
     return decorator
-
-
-@auth.app_errorhandler(401)
-def show_login(error):
-    """Show the login form when a page needs a login."""
-    return render_template("login.html", error="Please log in first."), 401
 
 
 @auth.route("/login", methods=["GET", "POST"])
@@ -70,15 +65,15 @@ def login():
 
     username = request.form.get("username", "").strip().lower()
     password = request.form.get("password", "")
-    user = fetch_one("SELECT * FROM users WHERE username = ?", (username,))
-    if user is None or not check_password_hash(user["password_hash"], password):
+    row = fetch_one("SELECT * FROM users WHERE username = ?", (username,))
+    if row is None or not user_from_row(row).check_password(password):
         # The same message for both cases, so nobody can find out which
         # usernames exist.
         error = "Wrong username or password."
         return render_template("login.html", error=error), 401
 
     session.clear()
-    session["user_id"] = user["id"]
+    session["user_id"] = row["id"]
     return redirect(url_for("home"))
 
 

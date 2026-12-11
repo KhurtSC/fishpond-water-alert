@@ -16,9 +16,11 @@ DEFAULT_PATH = Path(__file__).with_name("fishpond.db")
 # An empty min_value or max_value means there is no limit on that side.
 # stages and rejected hold JSON text, because a failed pipeline stage is
 # logged with different keys from a successful one.
+# AUTOINCREMENT never reuses an id. Without it, a browser still logged in as a
+# deleted user could become the next new user.
 TABLES = """
 CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
     full_name TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('operator', 'caretaker')),
@@ -95,21 +97,46 @@ def fetch_one(sql, values=()):
         connection.close()
 
 
+def fetch_all(sql, values=()):
+    """Return every matching row as a list."""
+    connection = get_connection()
+    try:
+        return connection.execute(sql, values).fetchall()
+    finally:
+        connection.close()
+
+
+def execute(sql, values=()):
+    """Run one INSERT, UPDATE or DELETE. Returns the id of an inserted row."""
+    connection = get_connection()
+    try:
+        cursor = connection.execute(sql, values)
+        connection.commit()
+        return cursor.lastrowid
+    finally:
+        connection.close()
+
+
+def reading_values(record):
+    """Return the values of a reading in the order of the table columns."""
+    return (
+        record["pond_id"],
+        # One fixed text format, so the same time is always seen as equal.
+        record["recorded_at"].isoformat(sep=" ", timespec="seconds"),
+        record["ph"],
+        record["dissolved_oxygen"],
+        record["temperature"],
+        record["salinity"],
+    )
+
+
 def insert_reading(connection, record):
     """Add one reading and return its new id."""
     cursor = connection.execute(
         "INSERT INTO readings"
         " (pond_id, recorded_at, ph, dissolved_oxygen, temperature, salinity)"
         " VALUES (?, ?, ?, ?, ?, ?)",
-        (
-            record["pond_id"],
-            # One fixed text format, so the same time is always seen as equal.
-            record["recorded_at"].isoformat(sep=" ", timespec="seconds"),
-            record["ph"],
-            record["dissolved_oxygen"],
-            record["temperature"],
-            record["salinity"],
-        ),
+        reading_values(record),
     )
     return cursor.lastrowid
 
@@ -151,31 +178,38 @@ def save_readings(records):
     return {"saved": saved, "skipped": skipped}
 
 
-def get_limits():
-    """Return the saved limits in the same shape as DEFAULT_LIMITS."""
+def update_reading(reading_id, record):
+    """Change a reading and replace its alerts with the new ones."""
     connection = get_connection()
     try:
-        rows = connection.execute("SELECT * FROM limits ORDER BY rowid").fetchall()
+        connection.execute(
+            "UPDATE readings SET pond_id = ?, recorded_at = ?, ph = ?,"
+            " dissolved_oxygen = ?, temperature = ?, salinity = ? WHERE id = ?",
+            (*reading_values(record), reading_id),
+        )
+        connection.execute("DELETE FROM alerts WHERE reading_id = ?", (reading_id,))
+        insert_alerts(connection, reading_id, record["alerts"])
+        # One commit for all three steps: either all are saved or none.
+        connection.commit()
     finally:
         connection.close()
+
+
+def get_limits():
+    """Return the saved limits in the same shape as DEFAULT_LIMITS."""
+    rows = fetch_all("SELECT * FROM limits ORDER BY rowid")
     return {row["measure"]: (row["min_value"], row["max_value"]) for row in rows}
 
 
 def save_pipeline_run(log):
     """Save the log returned by run_pipeline() and return its new id."""
-    connection = get_connection()
-    try:
-        cursor = connection.execute(
-            "INSERT INTO pipeline_runs (run_at, stages, rejected, rejected_count)"
-            " VALUES (?, ?, ?, ?)",
-            (
-                log["run_at"],
-                json.dumps(log["stages"]),
-                json.dumps(log["rejected"]),
-                len(log["rejected"]),
-            ),
-        )
-        connection.commit()
-        return cursor.lastrowid
-    finally:
-        connection.close()
+    return execute(
+        "INSERT INTO pipeline_runs (run_at, stages, rejected, rejected_count)"
+        " VALUES (?, ?, ?, ?)",
+        (
+            log["run_at"],
+            json.dumps(log["stages"]),
+            json.dumps(log["rejected"]),
+            len(log["rejected"]),
+        ),
+    )
