@@ -32,10 +32,18 @@ def get_weather(latitude=14.60, longitude=120.98, name="Manila"):
             "ok": True,
             "place": name,
             "date": daily.get("time", [date.today().isoformat()])[0],
-            "max_temperature": daily["temperature_2m_max"][0],
-            "rain_mm": daily["precipitation_sum"][0],
+            # float() refuses an empty value, so "None °C" is never shown.
+            "max_temperature": float(daily["temperature_2m_max"][0]),
+            "rain_mm": float(daily["precipitation_sum"][0]),
         }
-    except (requests.RequestException, KeyError, IndexError, ValueError):
+    except (
+        requests.RequestException,  # no connection, timeout or an error status
+        AttributeError,  # the rest: an answer with missing or wrong data
+        IndexError,
+        KeyError,
+        TypeError,
+        ValueError,
+    ):
         return UNAVAILABLE
 
     _cache[place] = (time.time(), weather)

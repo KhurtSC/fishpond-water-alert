@@ -116,10 +116,18 @@ def sample_run(number):
         log["stages"] = [{"name": "acquire", "status": "failed", "message": message}]
         return log
 
-    log["rejected"] = ["ph must be from 0 to 14"] * (number % 3)
+    day = run_at.date()
+    wrong = number % 3
+    duplicates = number % 2  # every second run had one duplicate
+    log["rejected"] = [
+        f"Pond {pond} at {day} 06:00: ph must be from 0 to 14"
+        for pond in range(1, wrong + 1)
+    ]
+    if duplicates:
+        log["rejected"].append(f"Pond 4 at {day} 06:00 is a duplicate")
     total = 20 + number
-    valid = total - len(log["rejected"])
-    unique = valid - number % 2  # every second run had one duplicate
+    valid = total - wrong
+    unique = valid - duplicates
     log["stages"] = [
         {
             "name": name,

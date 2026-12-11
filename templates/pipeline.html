@@ -19,7 +19,7 @@
       <button type="submit">{{ icon('play') }}Run now</button>
     </form>
   </div>
-  <p class="note">{{ icon('info') }}<span>A run checks the files in <code>data/raw</code> and writes the result to <code>data/processed</code>. It does not add readings or alerts to the other pages; use <a href="{{ url_for('pages.reading_upload') }}">Upload CSV</a> for that.</span></p>
+  <p class="note">{{ icon('info') }}<span>A run checks the files in <code>data/raw</code> and saves the good readings and their alerts. Readings that are already saved are not added twice. To add your own file, use <a href="{{ url_for('pages.reading_upload') }}">Upload CSV</a>.</span></p>
 
   {% set run = runs[0] if runs else none %}
   {% if run %}

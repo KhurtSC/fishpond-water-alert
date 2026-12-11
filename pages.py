@@ -779,7 +779,7 @@ STAGES = {
     "validate": ("Validate", "Refuse missing or impossible values"),
     "clean": ("Remove duplicates", "Keep one reading per pond and time"),
     "process": ("Check limits, create alerts", "Compare each value with its limits"),
-    "store": ("Store", "Write the processed CSV file"),
+    "store": ("Store", "Save the readings and alerts"),
     "serve": ("Report", "Write the summary"),
 }
 
