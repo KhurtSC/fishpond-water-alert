@@ -360,7 +360,7 @@ class TestLimits(ApiTestCase):
         response = self.operator.put("/api/limits/ph", json={"min": 7.6, "max": 9})
         self.assertEqual(response.status_code, 200)
         new = self.add_reading(recorded_at="2026-12-10 09:00")
-        self.assertEqual(new["alerts"], ["Low ph: 7.5 (minimum 7.6)"])
+        self.assertEqual(new["alerts"], ["Low pH: 7.5 (minimum 7.6)"])
         url = f"/api/readings/{old['id']}"
         self.assertEqual(self.caretaker.get(url).json["alerts"], [])
 

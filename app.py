@@ -6,6 +6,7 @@ from flask import Flask, jsonify
 from api import api
 from auth import auth
 from db import init_db  # importing db also loads the .env file
+from display import register_filters
 from errors import register_error_handlers
 from pages import dashboard, pages
 from scripts.seed import seed_if_empty
@@ -23,6 +24,7 @@ app.register_blueprint(auth)
 app.register_blueprint(api)
 app.register_blueprint(pages)
 register_error_handlers(app)
+register_filters(app)
 
 init_db()
 seed_if_empty()

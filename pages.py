@@ -8,13 +8,18 @@ that code and show the answer or the error on the page.
 import csv
 import hmac
 import io
+import json
 import secrets
 import sqlite3
+from datetime import date, timedelta
+from itertools import groupby
+from pathlib import Path
 
 from flask import (
     Blueprint,
     Response,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -24,8 +29,17 @@ from flask import (
 
 from api import find_row
 from auth import current_user, login_required, role_required
-from charts import MEASURES, make_chart
-from db import execute, fetch_all, fetch_one, get_limits, save_readings, update_reading
+from charts import MEASURES, THEMES, make_chart
+from db import (
+    execute,
+    fetch_all,
+    fetch_one,
+    get_limits,
+    save_pipeline_run,
+    save_readings,
+    update_reading,
+)
+from display import MEASURE_INFO, alerts_by_measure, parse_alert
 from models.alert import STATUSES
 from models.exceptions import (
     AppError,
@@ -39,15 +53,22 @@ from models.pond import Pond
 from models.reading import Reading
 from models.user import hash_password, make_user
 from pipeline.acquire import REQUIRED_COLUMNS
+from pipeline.run import run_pipeline
+from pipeline.validate import POSSIBLE_RANGES
 from reports import get_daily_report, parse_day, report_to_csv
 from services.weather import get_weather
 
 pages = Blueprint("pages", __name__)
 
-PAGE_SIZE = 25  # readings per page
+PAGE_SIZE = 20  # rows per page
 MAX_UPLOAD_BYTES = 1_000_000  # 1 MB
 MAX_UPLOAD_ROWS = 2000
 CHART_POINTS = 30  # newest readings drawn in a chart
+RUNS_SHOWN = 10  # newest pipeline runs in the history table
+
+# Full paths, so the server may be started from any folder.
+PIPELINE_SOURCE = Path(__file__).with_name("data") / "raw"
+PIPELINE_OUTPUT = Path(__file__).with_name("data") / "processed"
 
 
 # ---------- Shared helpers ----------
@@ -86,66 +107,132 @@ def confirm_page(message, cancel_url):
     return render_template("confirm.html", message=message, cancel_url=cancel_url)
 
 
+def get_page(total):
+    """Return the numbers for the page in the address, kept within range."""
+    count = max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+    number = min(max(request.args.get("page", 1, type=int), 1), count)
+    start = (number - 1) * PAGE_SIZE
+    return {
+        "number": number,
+        "count": count,
+        "total": total,
+        "start": start,
+        "end": min(start + PAGE_SIZE, total),
+    }
+
+
 # ---------- Dashboard ----------
 
 
 @login_required
 def dashboard():
     """Home page. app.py registers it at / under the name `home`."""
-    ponds = fetch_all("SELECT * FROM ponds ORDER BY id")
+    alerts = load_alerts("open")
+    ponds = load_ponds(alerts)
     pond_ids = [pond["id"] for pond in ponds]
     pond_id = request.args.get("pond", type=int)
     if pond_id not in pond_ids:
         pond_id = pond_ids[0] if pond_ids else None  # first pond by default
-
-    alerts = fetch_all(
-        "SELECT alerts.message, readings.recorded_at, ponds.name AS pond"
-        " FROM alerts JOIN readings ON readings.id = alerts.reading_id"
-        " JOIN ponds ON ponds.id = readings.pond_id"
-        " WHERE alerts.status = 'open'"
-        " ORDER BY readings.recorded_at DESC, alerts.id DESC LIMIT 5"
-    )
-    open_count = fetch_one("SELECT COUNT(*) AS n FROM alerts WHERE status = 'open'")["n"]
+    times = [pond["recorded_at"] for pond in ponds if pond["recorded_at"]]
+    in_alarm = sum(1 for pond in ponds if pond["open_alerts"])
     return render_template(
         "home.html",
         ponds=ponds,
         pond_id=pond_id,
         measures=MEASURES,
-        alerts=alerts,
-        open_count=open_count,
+        alerts=alerts[:5],
+        open_count=len(alerts),
+        critical_count=sum(1 for alert in alerts if alert["critical"]),
+        in_alarm=in_alarm,
+        # A pond without readings is neither OK nor in alarm.
+        ponds_ok=len(times) - in_alarm,
+        ponds_unread=len(ponds) - len(times),
+        last_reading=max(times, default=None),
         weather=get_weather(),
     )
 
 
-@pages.get("/charts/<int:pond_id>/<measure>.png")
-@login_required
-def chart(pond_id, measure):
-    """Send one trend chart as a PNG image."""
-    if measure not in MEASURES:
-        raise NotFoundError(f"There is no chart for {measure}")
-    find_row("SELECT id FROM ponds WHERE id = ?", pond_id, "Pond")
-    # Newest first from the database, then turned around: oldest on the left.
+def chart_rows(pond_id):
+    """Return the newest readings of a pond, oldest first."""
     rows = fetch_all(
         "SELECT recorded_at, ph, dissolved_oxygen, temperature, salinity"
         " FROM readings WHERE pond_id = ? ORDER BY recorded_at DESC LIMIT ?",
         (pond_id, CHART_POINTS),
     )
+    return rows[::-1]
+
+
+@pages.get("/charts/<int:pond_id>/<measure>.png")
+@login_required
+def chart(pond_id, measure):
+    """Send one trend chart as a PNG image, for browsers without JavaScript."""
+    if measure not in MEASURES:
+        raise NotFoundError(f"There is no chart for {measure}")
+    find_row("SELECT id FROM ponds WHERE id = ?", pond_id, "Pond")
     low, high = get_limits()[measure]
-    return Response(make_chart(measure, rows[::-1], low, high), mimetype="image/png")
+    theme = request.args.get("theme")
+    if theme not in THEMES:
+        theme = "dark"
+    return Response(make_chart(measure, chart_rows(pond_id), low, high, theme), mimetype="image/png")
+
+
+@pages.get("/charts/<int:pond_id>.json")
+@login_required
+def chart_data(pond_id):
+    """Send the numbers app.js needs to draw the trend charts of one pond."""
+    find_row("SELECT id FROM ponds WHERE id = ?", pond_id, "Pond")
+    rows = chart_rows(pond_id)
+    limits = get_limits()
+    return jsonify(
+        {
+            measure: {
+                "low": limits[measure][0],
+                "high": limits[measure][1],
+                "points": [[row["recorded_at"], row[measure]] for row in rows],
+            }
+            for measure in MEASURES
+        }
+    )
 
 
 # ---------- Ponds ----------
 
 
+def load_ponds(open_alerts):
+    """Return every pond with its latest reading and its open alerts."""
+    rows = fetch_all(
+        "SELECT ponds.*, latest.recorded_at, latest.ph, latest.dissolved_oxygen,"
+        " latest.temperature, latest.salinity,"
+        " (SELECT COUNT(*) FROM readings WHERE pond_id = ponds.id) AS reading_count"
+        " FROM ponds LEFT JOIN readings AS latest ON latest.id ="
+        " (SELECT id FROM readings WHERE pond_id = ponds.id"
+        "  ORDER BY recorded_at DESC, id DESC LIMIT 1)"
+        " ORDER BY ponds.id"
+    )
+    by_pond = {}
+    for alert in open_alerts:
+        by_pond.setdefault(alert["pond_id"], []).append(alert)
+    ponds = []
+    for row in rows:
+        own = by_pond.get(row["id"], [])
+        critical = [alert for alert in own if alert["critical"]]
+        ponds.append(
+            {
+                **row,
+                "open_alerts": len(own),
+                "critical": bool(critical),
+                # The one to show when there is only room for one.
+                "worst": (critical or own or [None])[0],
+            }
+        )
+    return ponds
+
+
 @pages.get("/ponds")
 @login_required
 def ponds():
-    rows = fetch_all(
-        "SELECT ponds.*,"
-        " (SELECT COUNT(*) FROM readings WHERE pond_id = ponds.id) AS reading_count"
-        " FROM ponds ORDER BY id"
-    )
-    return render_template("ponds.html", ponds=rows)
+    view = "grid" if request.args.get("view") == "grid" else "list"
+    return render_template("ponds.html", ponds=load_ponds(load_alerts("open")), view=view)
 
 
 @pages.route("/ponds/new", methods=["GET", "POST"])
@@ -213,30 +300,95 @@ def form_time(text):
     return text.replace(" ", "T")[:16]
 
 
+# Columns the readings can be sorted by. The text in the address is only looked
+# up here and never becomes part of the SQL itself.
+READING_SORTS = {
+    "pond": "readings.pond_id",
+    "time": "readings.recorded_at",
+    "ph": "readings.ph",
+    "dissolved_oxygen": "readings.dissolved_oxygen",
+    "temperature": "readings.temperature",
+    "salinity": "readings.salinity",
+}
+
+
+def optional_day(name):
+    """Return a date from the address, or None when it was left empty."""
+    text = request.args.get(name, "").strip()
+    return parse_day(text) if text else None
+
+
 @pages.get("/readings")
 @login_required
 def readings():
     pond_id = request.args.get("pond", type=int)
-    page = max(request.args.get("page", 1, type=int), 1)
-    sql = (
-        "SELECT readings.*, ponds.name AS pond_name,"
-        " (SELECT COUNT(*) FROM alerts WHERE reading_id = readings.id) AS alert_count"
-        " FROM readings JOIN ponds ON ponds.id = readings.pond_id"
-    )
+    sort = request.args.get("sort")
+    if sort not in READING_SORTS:
+        sort = "time"
+    # Newest first by default; the other columns start with the lowest value.
+    direction = request.args.get("dir")
+    if direction not in ("asc", "desc"):
+        direction = "desc" if sort == "time" else "asc"
+
+    error = None
+    start = end = None
+    try:
+        start, end = optional_day("start"), optional_day("end")
+        if start and end and start > end:
+            raise ValidationError("The From date must not be after the To date")
+    except ValidationError as problem:
+        error = str(problem)
+        start = end = None
+
+    conditions = []
     values = []
     if pond_id:
-        sql += " WHERE readings.pond_id = ?"
+        conditions.append("readings.pond_id = ?")
         values.append(pond_id)
-    sql += " ORDER BY readings.recorded_at DESC, readings.id DESC LIMIT ? OFFSET ?"
-    # One extra row tells us whether a next page exists.
-    values += [PAGE_SIZE + 1, (page - 1) * PAGE_SIZE]
-    rows = fetch_all(sql, values)
-    return render_template(
+    if start:
+        conditions.append("substr(readings.recorded_at, 1, 10) >= ?")
+        values.append(start.isoformat())
+    if end:
+        conditions.append("substr(readings.recorded_at, 1, 10) <= ?")
+        values.append(end.isoformat())
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+
+    page = get_page(fetch_one(f"SELECT COUNT(*) AS n FROM readings{where}", values)["n"])
+    rows = fetch_all(
+        "SELECT readings.*, ponds.name AS pond_name"
+        " FROM readings JOIN ponds ON ponds.id = readings.pond_id"
+        f"{where} ORDER BY {READING_SORTS[sort]} {direction},"
+        " readings.recorded_at DESC, readings.id DESC LIMIT ? OFFSET ?",
+        [*values, PAGE_SIZE, page["start"]],
+    )
+
+    # The saved alerts decide which cells are marked, so the marks always agree
+    # with the alert count, also after somebody changes a limit.
+    marks = ", ".join("?" * len(rows))
+    messages = {}
+    for alert in fetch_all(
+        f"SELECT reading_id, message FROM alerts WHERE reading_id IN ({marks})",
+        [row["id"] for row in rows],
+    ):
+        messages.setdefault(alert["reading_id"], []).append(alert["message"])
+    table = [
+        {
+            **row,
+            "alert_count": len(messages.get(row["id"], [])),
+            "outside": alerts_by_measure(messages.get(row["id"], [])),
+        }
+        for row in rows
+    ]
+    return show(
         "readings.html",
-        readings=rows[:PAGE_SIZE],
-        has_next=len(rows) > PAGE_SIZE,
+        400 if error else 200,
+        readings=table,
         page=page,
-        pond_id=pond_id,
+        error=error,
+        # What the sort and page links must keep in the address.
+        filters={"pond": pond_id, "start": start, "end": end},
+        sort=sort,
+        direction=direction,
         ponds=fetch_all("SELECT id, name FROM ponds ORDER BY id"),
     )
 
@@ -356,22 +508,78 @@ def reading_upload():
 # ---------- Alerts ----------
 
 
+def load_alerts(status, pond_id=None, measure=None):
+    """Return alerts with their pond and the parts of their message, newest first."""
+    sql = (
+        "SELECT alerts.id, alerts.message, alerts.status, readings.recorded_at,"
+        " ponds.id AS pond_id, ponds.name AS pond FROM alerts"
+        " JOIN readings ON readings.id = alerts.reading_id"
+        " JOIN ponds ON ponds.id = readings.pond_id"
+        " WHERE alerts.status = ?"
+    )
+    values = [status]
+    if pond_id:
+        sql += " AND ponds.id = ?"
+        values.append(pond_id)
+    sql += " ORDER BY readings.recorded_at DESC, alerts.id DESC"
+    alerts = [{**row, **parse_alert(row["message"])} for row in fetch_all(sql, values)]
+    # The measure is only written inside the message, so it is filtered here.
+    return [alert for alert in alerts if not measure or alert["measure"] == measure]
+
+
 @pages.get("/alerts")
 @login_required
 def alerts():
     status = request.args.get("status", "open")
     if status not in STATUSES:
         status = "open"
-    rows = fetch_all(
-        "SELECT alerts.id, alerts.message, alerts.status, readings.recorded_at,"
-        " ponds.name AS pond FROM alerts"
-        " JOIN readings ON readings.id = alerts.reading_id"
-        " JOIN ponds ON ponds.id = readings.pond_id"
-        " WHERE alerts.status = ?"
-        " ORDER BY readings.recorded_at DESC, alerts.id DESC LIMIT 100",
-        (status,),
+    pond_id = request.args.get("pond", type=int)
+    measure = request.args.get("measure")
+    if measure not in MEASURE_INFO:
+        measure = None
+
+    by_pond = {}
+    for alert in load_alerts(status, pond_id, measure):
+        by_pond.setdefault(alert["pond_id"], []).append(alert)
+    # Ponds with a critical alert first. sorted() keeps the newest-first order
+    # within the two halves.
+    ordered = sorted(
+        by_pond.values(), key=lambda group: not any(alert["critical"] for alert in group)
     )
-    return render_template("alerts.html", alerts=rows, status=status, statuses=STATUSES)
+    rows = [alert for group in ordered for alert in group]
+    page = get_page(len(rows))
+    groups = [
+        {"pond_id": key, "total": len(by_pond[key]), "alerts": list(group),
+         "last_id": max(alert["id"] for alert in by_pond[key])}
+        for key, group in groupby(
+            rows[page["start"]:page["end"]], key=lambda alert: alert["pond_id"]
+        )
+    ]
+    counts = {name: 0 for name in STATUSES}
+    for row in fetch_all("SELECT status, COUNT(*) AS n FROM alerts GROUP BY status"):
+        counts[row["status"]] = row["n"]
+    return render_template(
+        "alerts.html",
+        groups=groups,
+        page=page,
+        status=status,
+        counts=counts,
+        filters={"pond": pond_id, "measure": measure},
+        ponds=fetch_all("SELECT id, name FROM ponds ORDER BY id"),
+    )
+
+
+def back_to_alerts():
+    """Return to the alerts with the same tab, filters and page as before."""
+    return redirect(
+        url_for(
+            "pages.alerts",
+            status=request.form.get("back", "open"),
+            pond=request.form.get("pond") or None,
+            measure=request.form.get("measure") or None,
+            page=request.form.get("page") or None,
+        )
+    )
 
 
 @pages.post("/alerts/<int:alert_id>/status")
@@ -383,7 +591,28 @@ def alert_status(alert_id):
         raise ValidationError(f"status must be one of: {', '.join(STATUSES)}")
     execute("UPDATE alerts SET status = ? WHERE id = ?", (status, alert_id))
     flash(f"Alert marked {status}.", "ok")
-    return redirect(url_for("pages.alerts", status=request.form.get("back", "open")))
+    return back_to_alerts()
+
+
+@pages.post("/ponds/<int:pond_id>/resolve-alerts")
+@role_required("operator")
+def pond_resolve_alerts(pond_id):
+    """Resolve every open alert of one pond that the page was showing."""
+    pond = find_row("SELECT name FROM ponds WHERE id = ?", pond_id, "Pond")
+    last_id = request.form.get("last_id", type=int)
+    if last_id is None:
+        raise ValidationError("last_id is required")
+    # An alert that arrived after the page was opened has a higher id. Nobody
+    # has seen it yet, so it stays open.
+    ids = [
+        alert["id"]
+        for alert in load_alerts("open", pond_id, request.form.get("measure"))
+        if alert["id"] <= last_id
+    ]
+    marks = ", ".join("?" * len(ids))
+    execute(f"UPDATE alerts SET status = 'resolved' WHERE id IN ({marks})", ids)
+    flash(f"{len(ids)} alert(s) of {pond['name']} marked resolved.", "ok")
+    return back_to_alerts()
 
 
 # ---------- Limits ----------
@@ -396,6 +625,7 @@ def limits():
     return render_template(
         "limits.html",
         limits=get_limits(),
+        ranges=POSSIBLE_RANGES,
         species=[row["fish_species"] for row in species],
     )
 
@@ -513,13 +743,24 @@ def user_delete(user_id):
 @pages.get("/report")
 @role_required("operator")
 def report():
+    today = date.today()
+    quick_days = {"Today": today, "Yesterday": today - timedelta(days=1)}
     try:
         day = parse_day(request.args.get("date"))
     except ValidationError as error:
-        return show("report.html", 400, day=None, rows=[], error=str(error))
-    rows = get_daily_report(day)
+        return show(
+            "report.html", 400, day=None, rows=[], quick_days=quick_days, error=str(error)
+        )
+    rows = [
+        {**row, "messages": row["alerts"].split("; ") if row["alerts"] else []}
+        for row in get_daily_report(day)
+    ]
+    for row in rows:
+        row["outside"] = alerts_by_measure(row["messages"])
     with_alerts = sum(1 for row in rows if row["alerts"])
-    return render_template("report.html", day=day, rows=rows, with_alerts=with_alerts)
+    return render_template(
+        "report.html", day=day, rows=rows, with_alerts=with_alerts, quick_days=quick_days
+    )
 
 
 @pages.get("/report.csv")
@@ -530,11 +771,69 @@ def report_csv():
     return Response(report_to_csv(get_daily_report(day)), mimetype="text/csv", headers=headers)
 
 
-# ---------- Pipeline (placeholder) ----------
+# ---------- Pipeline ----------
+
+# stage name -> (title, what it does), in the order run_pipeline() uses.
+STAGES = {
+    "acquire": ("Ingest", "Read the CSV files"),
+    "validate": ("Validate", "Refuse missing or impossible values"),
+    "clean": ("Remove duplicates", "Keep one reading per pond and time"),
+    "process": ("Check limits, create alerts", "Compare each value with its limits"),
+    "store": ("Store", "Write the processed CSV file"),
+    "serve": ("Report", "Write the summary"),
+}
+
+
+def describe_stages(log):
+    """Return one entry for each stage, also for those the run never reached."""
+    saved = {stage["name"]: stage for stage in log}
+    return [
+        {"status": "not run", **saved.get(name, {}), "title": title, "about": about}
+        for name, (title, about) in STAGES.items()
+    ]
+
+
+def describe_run(row):
+    """Return a saved run in the form the Pipeline page needs."""
+    stages = describe_stages(json.loads(row["stages"]))
+    times = [stage["seconds"] for stage in stages if "seconds" in stage]
+    return {
+        "id": row["id"],
+        "run_at": row["run_at"],
+        "stages": stages,
+        "rejected": json.loads(row["rejected"]),
+        "failed": any(stage["status"] == "failed" for stage in stages),
+        "records_in": stages[0].get("records_in"),
+        "records_out": stages[-1].get("records_out"),
+        "seconds": sum(times) if times else None,  # older runs were not timed
+    }
 
 
 @pages.get("/pipeline")
 @role_required("operator")
 def pipeline_page():
-    """Placeholder. Member 1 replaces this page with the real Pipeline page."""
-    return render_template("pipeline.html")
+    rows = fetch_all("SELECT * FROM pipeline_runs ORDER BY id DESC LIMIT ?", (RUNS_SHOWN,))
+    return render_template(
+        "pipeline.html",
+        runs=[describe_run(row) for row in rows],
+        # Drawn before the first run.
+        empty_stages=describe_stages([]),
+    )
+
+
+@pages.post("/pipeline/run")
+@role_required("operator")
+def pipeline_run():
+    """Run the pipeline now and save its log."""
+    try:
+        log = run_pipeline(PIPELINE_SOURCE, PIPELINE_OUTPUT)
+    except OSError:
+        # run_pipeline() could not write its own log file.
+        flash("The pipeline could not write its output files.", "error")
+        return redirect(url_for("pages.pipeline_page"))
+    save_pipeline_run(log)
+    if log["stages"][-1]["status"] == "failed":
+        flash("The pipeline run failed. See the failed stage below.", "error")
+    else:
+        flash("Pipeline run finished.", "ok")
+    return redirect(url_for("pages.pipeline_page"))

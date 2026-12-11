@@ -2,7 +2,6 @@
 {% block title %}{{ 'Edit' if editing else 'Add' }} pond{% endblock %}
 {% block content %}
   <h1>{{ 'Edit' if editing else 'Add' }} pond</h1>
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" class="card narrow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p><label for="name">Name</label>
@@ -11,7 +10,9 @@
        <input id="location" name="location" value="{{ values.get('location', '') }}" maxlength="60" required></p>
     <p><label for="fish_species">Fish species</label>
        <input id="fish_species" name="fish_species" value="{{ values.get('fish_species', '') }}" maxlength="60" required></p>
-    <button type="submit">Save</button>
-    <a class="button secondary" href="{{ url_for('pages.ponds') }}">Cancel</a>
+    <div class="button-row">
+      <button type="submit">Save</button>
+      <a class="button secondary" href="{{ url_for('pages.ponds') }}">Cancel</a>
+    </div>
   </form>
 {% endblock %}

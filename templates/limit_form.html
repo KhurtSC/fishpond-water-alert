@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Edit limit{% endblock %}
 {% block content %}
-  <h1>Edit limit: {{ measure.replace('_', ' ') }}</h1>
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <h1>Edit limit: {{ MEASURE_INFO[measure][0] }}</h1>
   <form method="post" class="card narrow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p>Leave a box empty for no limit on that side. The new limit applies to readings added from now on; old alerts stay.</p>
@@ -10,7 +9,9 @@
        <input id="min" name="min" type="number" step="any" inputmode="decimal" value="{{ values.get('min') if values.get('min') is not none else '' }}"></p>
     <p><label for="max">Maximum</label>
        <input id="max" name="max" type="number" step="any" inputmode="decimal" value="{{ values.get('max') if values.get('max') is not none else '' }}"></p>
-    <button type="submit">Save</button>
-    <a class="button secondary" href="{{ url_for('pages.limits') }}">Cancel</a>
+    <div class="button-row">
+      <button type="submit">Save</button>
+      <a class="button secondary" href="{{ url_for('pages.limits') }}">Cancel</a>
+    </div>
   </form>
 {% endblock %}

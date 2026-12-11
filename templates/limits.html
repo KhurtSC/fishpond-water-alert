@@ -1,20 +1,41 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}Limits{% endblock %}
+{% macro limit(value, measure) %}
+{% if value is none %}<span class="muted" aria-hidden="true">—</span><span class="sr">no limit</span>{% else %}{{ value|number(measure) }}{% endif %}
+{% endmacro %}
 {% block content %}
   <h1>Alert limits</h1>
-  <p class="note">A value exactly on a limit is normal. Confirm these limits against a fisheries source for your fish species
-    {% if species %}({{ species|join(', ') }}){% endif %} before relying on them.</p>
+  <p class="note">{{ icon('info') }}<span>A value exactly on a limit is normal. Confirm these limits against a fisheries source for your fish species
+    {% if species %}({{ species|join(', ') }}){% endif %} before relying on them.</span></p>
   <div class="table-wrap">
-  <table>
+  <table class="cards">
     <caption class="sr">Limits for each measure</caption>
-    <thead><tr><th>Measure</th><th>Minimum</th><th>Maximum</th>{% if user.role == 'operator' %}<th>Action</th>{% endif %}</tr></thead>
+    <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Minimum</th><th scope="col" class="num">Maximum</th><th scope="col" class="wide">Safe range</th>{% if user.role == 'operator' %}<th scope="col" class="actions"><span class="sr">Action</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for measure, (low, high) in limits.items() %}
+      {% set name, short, unit, decimals = MEASURE_INFO[measure] %}
+      {% set first, last = ranges[measure] %}
+      {% set left = ((low if low is not none else first) - first) / (last - first) * 100 %}
+      {% set right = ((high if high is not none else last) - first) / (last - first) * 100 %}
       <tr>
-        <td>{{ measure.replace('_', ' ')|capitalize }}</td>
-        <td>{{ low if low is not none else 'no limit' }}</td>
-        <td>{{ high if high is not none else 'no limit' }}</td>
-        {% if user.role == 'operator' %}<td><a href="{{ url_for('pages.limit_form', measure=measure) }}">Edit</a></td>{% endif %}
+        <td class="card-title" data-label="Measure">{{ name }}{% if unit %} <span class="muted">({{ unit }})</span>{% endif %}</td>
+        <td class="num" data-label="Minimum">{{ limit(low, measure) }}</td>
+        <td class="num" data-label="Maximum">{{ limit(high, measure) }}</td>
+        <td data-label="Safe range">
+          {# Decoration: the two numbers beside it say the same. #}
+          <div class="range" aria-hidden="true">
+            <span>{{ first }}</span>
+            <svg class="bar">
+              <rect class="bar-track" width="100%" height="8" y="3" rx="4"/>
+              <rect class="bar-safe" x="{{ left|round(1) }}%" width="{{ (right - left)|round(1) }}%" height="8" y="3" rx="4"/>
+              {% if low is not none %}<rect class="bar-limit" x="{{ left|round(1) }}%" width="2" height="14"/>{% endif %}
+              {% if high is not none %}<rect class="bar-limit" x="{{ right|round(1) }}%" width="2" height="14"/>{% endif %}
+            </svg>
+            <span>{{ last }}</span>
+          </div>
+        </td>
+        {% if user.role == 'operator' %}<td class="actions"><a href="{{ url_for('pages.limit_form', measure=measure) }}">{{ icon('edit') }}Edit<span class="sr"> {{ name }}</span></a></td>{% endif %}
       </tr>
     {% endfor %}
     </tbody>

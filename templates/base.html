@@ -1,44 +1,79 @@
+{% from "_ui.html" import icon %}
+{% macro nav_link(endpoint, label) %}
+{% set url = url_for(endpoint) %}
+{# /ponds/3/edit also belongs to Ponds. Every address starts with /, so the dashboard must match exactly. #}
+{% set active = request.path == url or (url != '/' and request.path.startswith(url ~ '/')) %}
+<li><a href="{{ url }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a></li>
+{% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Home{% endblock %} · Fish Pond Water Alert</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {# Set before the page is drawn, so the phone menu does not flash open. #}
+  <script>document.documentElement.classList.add('js')</script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </head>
-<body>
+<body {% if not user %}class="signed-out"{% endif %}>
   <a class="skip" href="#main">Skip to content</a>
+  {% if user %}
   <header class="site-header">
-    <a class="brand" href="{{ url_for('home') }}">Fish Pond Water Alert</a>
-    {% if user %}
-    <nav aria-label="Main">
-      <ul>
-        <li><a href="{{ url_for('home') }}">Dashboard</a></li>
-        <li><a href="{{ url_for('pages.alerts') }}">Alerts</a></li>
-        <li><a href="{{ url_for('pages.readings') }}">Readings</a></li>
-        <li><a href="{{ url_for('pages.ponds') }}">Ponds</a></li>
-        <li><a href="{{ url_for('pages.limits') }}">Limits</a></li>
-        {% if user.can_manage_users() %}
-        <li><a href="{{ url_for('pages.users') }}">Users</a></li>
-        <li><a href="{{ url_for('pages.report') }}">Report</a></li>
-        <li><a href="{{ url_for('pages.pipeline_page') }}">Pipeline</a></li>
-        {% endif %}
-      </ul>
-    </nav>
-    <form class="logout" method="post" action="{{ url_for('auth.logout') }}">
-      <span>{{ user.full_name }} ({{ user.role }})</span>
-      <button type="submit">Log out</button>
-    </form>
-    {% endif %}
+  <div class="site-header-inner">
+    <a class="brand" href="{{ url_for('home') }}">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="28" height="28">Fish Pond Water Alert
+    </a>
+    <button type="button" class="secondary menu-button" aria-expanded="false" aria-controls="site-menu">{{ icon('menu') }}Menu</button>
+    <div id="site-menu" class="site-menu">
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          {{ nav_link('home', 'Dashboard') }}
+          {{ nav_link('pages.alerts', 'Alerts') }}
+          {{ nav_link('pages.readings', 'Readings') }}
+          {{ nav_link('pages.ponds', 'Ponds') }}
+          {{ nav_link('pages.limits', 'Limits') }}
+          {% if user.can_manage_users() %}
+          {{ nav_link('pages.users', 'Users') }}
+          {{ nav_link('pages.report', 'Report') }}
+          {{ nav_link('pages.pipeline_page', 'Pipeline') }}
+          {% endif %}
+        </ul>
+      </nav>
+      <form class="logout" method="post" action="{{ url_for('auth.logout') }}">
+        <span class="who"><strong>{{ user.full_name }}</strong><span class="muted">{{ user.role|capitalize }}</span></span>
+        <button type="submit" class="quiet">{{ icon('logout') }}Log out</button>
+      </form>
+    </div>
+  </div>
   </header>
+  {% endif %}
 
   <main id="main">
     {% for category, message in get_flashed_messages(with_categories=true) %}
-      <p class="flash {{ category }}" {% if category == 'error' %}role="alert"{% endif %}>{{ message }}</p>
+      <p class="flash {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ icon('alert' if category == 'error' else 'check') }}<span>{{ message|fix_ph }}</span></p>
     {% endfor %}
+    {% if error %}<p class="flash error" role="alert">{{ icon('alert') }}<span>{{ error|fix_ph }}</span></p>{% endif %}
     {% block content %}{% endblock %}
   </main>
 
-  <footer>CS-09 · Fish Pond Water Quality Log and Alert System · made-up data only</footer>
+  {% if user %}<footer>Fish Pond Water Quality Log and Alert System</footer>{% endif %}
+
+  {% if user %}
+  {# app.js opens this for every data-confirm. Without JavaScript the delete
+     links open confirm.html instead. #}
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2 id="confirm-title">Please confirm</h2>
+      <p id="confirm-message"></p>
+      <div class="button-row">
+        <button type="button" class="secondary" data-cancel>Cancel</button>
+        <button type="submit" class="danger" data-accept>Yes, delete</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
 </body>
 </html>

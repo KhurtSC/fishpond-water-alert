@@ -1,20 +1,29 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}Users{% endblock %}
 {% block content %}
-  <h1>Users</h1>
-  <p><a class="button" href="{{ url_for('pages.user_form') }}">Add user</a></p>
+  {% set can_manage = user.can_manage_users() %}
+  <div class="page-head">
+    <h1>Users</h1>
+    {% if can_manage %}<a class="button" href="{{ url_for('pages.user_form') }}">{{ icon('plus') }}Add user</a>{% endif %}
+  </div>
   <div class="table-wrap">
-  <table>
+  <table class="cards" data-table="users">
     <caption class="sr">All users</caption>
-    <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Actions</th></tr></thead>
+    <thead><tr><th scope="col" data-sortable>Username</th><th scope="col" data-sortable>Name</th><th scope="col" data-sortable>Role</th>{% if can_manage %}<th scope="col" class="actions"><span class="sr">Actions</span></th>{% endif %}</tr></thead>
     <tbody>
     {% for u in users %}
       <tr>
-        <td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ u.role }}</td>
+        <td class="card-title" data-label="Username">{{ u.username }}</td>
+        <td data-label="Name">{{ u.full_name }}</td>
+        <td data-label="Role"><span class="badge {{ 'accent' if u.role == 'operator' else 'neutral' }}">{{ u.role|capitalize }}</span></td>
+        {% if can_manage %}
         <td class="actions">
-          <a href="{{ url_for('pages.user_form', user_id=u.id) }}">Edit</a>
-          <a href="{{ url_for('pages.user_delete', user_id=u.id) }}">Delete</a>
+          <a href="{{ url_for('pages.user_form', user_id=u.id) }}">{{ icon('edit') }}Edit<span class="sr"> {{ u.username }}</span></a>
+          {% if u.id == user.id %}<span class="muted">Your account</span>
+          {% else %}<a class="delete" href="{{ url_for('pages.user_delete', user_id=u.id) }}" data-confirm="Delete the user {{ u.username }} ({{ u.full_name }})? This cannot be undone.">{{ icon('delete') }}Delete<span class="sr"> {{ u.username }}</span></a>{% endif %}
         </td>
+        {% endif %}
       </tr>
     {% endfor %}
     </tbody>

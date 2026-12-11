@@ -1,5 +1,6 @@
 """Tests for the pages: layout, forms, dashboard and report."""
 
+import tempfile
 from io import BytesIO
 from unittest.mock import patch
 
@@ -75,8 +76,10 @@ class TestLayout(PageTestCase):
         answer = self.operator.post("/ponds/new", data={"csrf_token": "wrong"})
         self.assertEqual(answer.status_code, 403)
 
-    def test_pipeline_placeholder(self):
-        self.assertEqual(self.operator.get("/pipeline").status_code, 200)
+    def test_menu_marks_the_current_page(self):
+        page = self.operator.get(f"/ponds/{self.pond_id}/edit").get_data(as_text=True)
+        self.assertIn('href="/ponds" aria-current="page"', page)
+        self.assertEqual(page.count("aria-current"), 1)  # and not the dashboard
 
 
 class TestPonds(PageTestCase):
@@ -140,7 +143,7 @@ class TestReadings(PageTestCase):
     def test_impossible_ph_shows_error(self):
         answer = self.send(self.caretaker, "/readings/new", {**GOOD, "ph": "20"})
         self.assertEqual(answer.status_code, 400)
-        self.assertIn(b"ph must be from 0 to 14", answer.data)
+        self.assertIn(b"pH must be from 0 to 14", answer.data)
         self.assertEqual(len(fetch_all("SELECT id FROM readings")), 0)
 
     def test_text_instead_of_number(self):
@@ -182,6 +185,41 @@ class TestReadings(PageTestCase):
         self.assertEqual(len(fetch_all("SELECT id FROM readings")), 0)
 
 
+    def test_marked_values_show_their_limit(self):
+        self.send(self.caretaker, "/readings/new", {**GOOD, "dissolved_oxygen": "2", "ph": "7.75"})
+        page = self.caretaker.get("/readings").get_data(as_text=True)
+        self.assertIn('data-tip="Low dissolved oxygen: min 4.0 mg/L"', page)
+        self.assertEqual(page.count("data-tip"), 1)
+        self.assertIn("7.75", page)
+        self.assertIn("28.0", page)
+
+    def test_date_filter(self):
+        for day in ("08", "09", "10"):
+            self.add_reading(f"2026-12-{day} 09:00:00")
+        page = self.caretaker.get("/readings?start=2026-12-09&end=2026-12-09").get_data(as_text=True)
+        self.assertIn("2026-12-09 09:00:00", page)
+        self.assertNotIn("2026-12-08 09:00:00", page)
+        self.assertNotIn("2026-12-10 09:00:00", page)
+
+    def test_bad_date_filter_shows_error(self):
+        for query in ("start=tomorrow", "start=2026-12-10&end=2026-12-01"):
+            self.assertEqual(self.caretaker.get(f"/readings?{query}").status_code, 400, query)
+
+    def test_sort_and_pages(self):
+        for number in range(25):
+            self.add_reading(f"2026-11-{number + 1:02} 09:00:00", oxygen=5 + number / 10)
+        first = self.caretaker.get("/readings?sort=dissolved_oxygen&dir=asc").get_data(as_text=True)
+        self.assertIn("1–20 of 25", first)
+        self.assertIn("2026-11-01 09:00:00", first)
+        last = self.caretaker.get("/readings?sort=dissolved_oxygen&dir=asc&page=99").get_data(as_text=True)
+        self.assertIn("21–25 of 25", last)
+        self.assertIn("2026-11-25 09:00:00", last)
+
+    def test_unknown_sort_is_ignored(self):
+        answer = self.caretaker.get("/readings?sort=id;DROP TABLE readings&dir=x")
+        self.assertEqual(answer.status_code, 200)
+
+
 class TestUpload(PageTestCase):
     def test_good_file(self):
         answer = self.upload(self.caretaker, HEADER + "1,2026-12-10 09:00,7.5,5,28,15\n")
@@ -191,7 +229,7 @@ class TestUpload(PageTestCase):
         text = HEADER + "1,2026-12-10 09:00,7.5,5,28,15\n1,2026-12-10 10:00,99,5,28,15\n"
         answer = self.upload(self.caretaker, text).get_data(as_text=True)
         self.assertIn("Row 3", answer)
-        self.assertIn("ph must be from 0 to 14", answer)
+        self.assertIn("pH must be from 0 to 14", answer)
         self.assertEqual(len(fetch_all("SELECT id FROM readings")), 1)
 
     def test_unknown_pond_and_duplicate_are_reported(self):
@@ -354,6 +392,97 @@ class TestAlerts(PageTestCase):
         self.assertEqual(answer.status_code, 403)
 
 
+    def add_alert(self, message, pond_id=None):
+        reading_id = self.add_reading(when=f"2026-12-01 00:00:{len(fetch_all('SELECT id FROM readings')):02}")
+        if pond_id:
+            execute("UPDATE readings SET pond_id = ? WHERE id = ?", (pond_id, reading_id))
+        return execute("INSERT INTO alerts (reading_id, message) VALUES (?, ?)", (reading_id, message))
+
+    def open_ids(self):
+        return {row["id"] for row in fetch_all("SELECT id FROM alerts WHERE status = 'open'")}
+
+    def test_old_messages_are_shown_as_ph(self):
+        self.add_alert("Low ph: 6.1 (minimum 6.5)")
+        page = self.caretaker.get("/alerts").get_data(as_text=True)
+        self.assertIn("Low pH", page)
+        self.assertIn("6.10", page)
+        self.assertNotIn("Low ph", page)
+
+    def test_message_in_another_format_is_still_shown(self):
+        self.add_alert("Something <odd>")
+        self.assertIn(b"Something &lt;odd&gt;", self.caretaker.get("/alerts").data)
+
+    def test_filter_by_measure_and_pond(self):
+        self.add_alert("Low ph: 6.1 (minimum 6.5)")
+        page = self.caretaker.get("/alerts?measure=ph").get_data(as_text=True)
+        self.assertIn("Low pH", page)
+        self.assertNotIn("Low dissolved oxygen", page)
+        self.assertIn("No open alerts match", self.caretaker.get("/alerts?pond=99").get_data(as_text=True))
+
+    def test_resolve_all_for_one_pond(self):
+        other_pond = execute("INSERT INTO ponds (name, location, fish_species) VALUES ('P2', 'x', 'y')")
+        other = self.add_alert("Low ph: 6.1 (minimum 6.5)", other_pond)
+        last = self.add_alert("High temperature: 33.5 (maximum 32.0)")
+        unseen = self.add_alert("Low dissolved oxygen: 1.0 (minimum 4.0)")
+        url = f"/ponds/{self.pond_id}/resolve-alerts"
+        self.send(self.operator, url, {"last_id": last})
+        self.assertEqual(self.open_ids(), {other, unseen})
+
+    def test_resolve_all_respects_the_measure_filter(self):
+        warm = self.add_alert("High temperature: 33.5 (maximum 32.0)")
+        url = f"/ponds/{self.pond_id}/resolve-alerts"
+        answer = self.send(self.operator, url, {"last_id": warm, "measure": "temperature"})
+        self.assertIn("measure=temperature", answer.headers["Location"])
+        self.assertEqual(self.open_ids(), {self.alert_id})
+
+    def test_resolve_all_is_refused(self):
+        url = f"/ponds/{self.pond_id}/resolve-alerts"
+        self.assertEqual(self.send(self.caretaker, url, {"last_id": 99}).status_code, 403)
+        self.assertEqual(self.send(self.operator, url).status_code, 400)
+        self.assertEqual(self.send(self.operator, "/ponds/99/resolve-alerts", {"last_id": 1}).status_code, 404)
+        self.assertEqual(self.open_ids(), {self.alert_id})
+
+    def test_pond_status(self):
+        self.assertIn(b"1 open alert", self.caretaker.get("/ponds").data)
+        execute("DELETE FROM alerts")
+        self.assertNotIn(b"open alert", self.caretaker.get("/ponds?view=grid").data)
+
+
+class TestPipelinePage(PageTestCase):
+    def run_now(self, source="data/raw"):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("pages.PIPELINE_SOURCE", source), patch("pages.PIPELINE_OUTPUT", folder):
+                return self.send(self.operator, "/pipeline/run", follow_redirects=True).get_data(as_text=True)
+
+    def test_empty_state(self):
+        self.assertIn(b"has not run yet", self.operator.get("/pipeline").data)
+
+    def test_run_now(self):
+        page = self.run_now()
+        self.assertIn("Pipeline run finished", page)
+        self.assertNotIn("not timed", page)
+        self.assertEqual(len(fetch_all("SELECT id FROM pipeline_runs")), 1)
+
+    def test_failed_run(self):
+        page = self.run_now("nothing.csv")
+        self.assertIn("The file could not be read", page)
+        self.assertIn("Not run", page)  # the stages after the failed one
+
+    def test_run_from_before_timing(self):
+        execute(
+            "INSERT INTO pipeline_runs (run_at, stages, rejected, rejected_count)"
+            " VALUES ('2026-12-10T09:00:00', ?, '[\"ph must be from 0 to 14\"]', 1)",
+            ('[{"name": "acquire", "status": "ok", "records_in": 3, "records_out": 3, "errors": 0}]',),
+        )
+        page = self.operator.get("/pipeline").get_data(as_text=True)
+        self.assertIn("not timed", page)
+        self.assertIn("pH must be from 0 to 14", page)
+
+    def test_caretaker_cannot_run(self):
+        self.assertEqual(self.send(self.caretaker, "/pipeline/run").status_code, 403)
+        self.assertEqual(self.operator.post("/pipeline/run").status_code, 403)  # no token
+
+
 class TestDashboard(PageTestCase):
     GOOD_WEATHER = {"ok": True, "max_temperature": 31.5, "rain_mm": 2.0}
     BAD_WEATHER = {"ok": False, "message": "Weather is unavailable right now."}
@@ -388,7 +517,7 @@ class TestDashboard(PageTestCase):
     def test_charts_have_alt_text(self):
         with patch("pages.get_weather", return_value=self.BAD_WEATHER):
             page = self.caretaker.get("/").get_data(as_text=True)
-        self.assertEqual(page.count("<img"), 4)
+        self.assertEqual(page.count("<img"), 5)  # the logo and four charts
         self.assertIn('alt="Line chart of Dissolved oxygen', page)
 
     def test_no_ponds(self):
@@ -402,6 +531,39 @@ class TestDashboard(PageTestCase):
             answer = self.caretaker.get(f"/charts/{self.pond_id}/{measure}.png")
             self.assertEqual(answer.mimetype, "image/png")
             self.assertTrue(answer.data.startswith(b"\x89PNG"))
+
+    def test_chart_data(self):
+        self.add_reading("2026-12-10 09:00:00", oxygen=2)
+        self.add_reading("2026-12-09 09:00:00", oxygen=5)
+        data = self.caretaker.get(f"/charts/{self.pond_id}.json").json
+        self.assertEqual(
+            data["dissolved_oxygen"],
+            {"low": 4, "high": None, "points": [["2026-12-09 09:00:00", 5], ["2026-12-10 09:00:00", 2]]},
+        )
+        self.assertEqual(self.caretaker.get("/charts/999.json").status_code, 404)
+        self.assertEqual(self.visitor.get(f"/charts/{self.pond_id}.json").status_code, 401)
+
+    def test_pond_tiles_show_the_worst_alert(self):
+        reading_id = self.add_reading(oxygen=2)
+        for message in ("Low ph: 6.1 (minimum 6.5)", "Low dissolved oxygen: 2.0 (minimum 4.0)"):
+            execute("INSERT INTO alerts (reading_id, message) VALUES (?, ?)", (reading_id, message))
+        with patch("pages.get_weather", return_value=self.BAD_WEATHER):
+            page = self.caretaker.get("/").get_data(as_text=True)
+        self.assertIn("Oxygen 2.0", page)
+        self.assertIn("1 of 1 ponds need attention", page)
+
+    def test_error_page(self):
+        answer = self.caretaker.get("/nothing-here")
+        self.assertEqual(answer.status_code, 404)
+        self.assertIn(b"Page not found", answer.data)
+        self.assertEqual(self.visitor.get("/nothing-here").status_code, 404)
+
+    def test_chart_themes(self):
+        self.add_reading(oxygen=2)
+        url = f"/charts/{self.pond_id}/dissolved_oxygen.png"
+        dark = self.caretaker.get(url).data
+        self.assertNotEqual(dark, self.caretaker.get(f"{url}?theme=light").data)
+        self.assertEqual(self.caretaker.get(f"{url}?theme=zzz").status_code, 200)
 
     def test_chart_without_readings(self):
         answer = self.caretaker.get(f"/charts/{self.pond_id}/ph.png")
@@ -430,7 +592,7 @@ class TestReportPage(PageTestCase):
         self.assertIn("1 reading(s)", page)
 
     def test_day_without_data(self):
-        self.assertIn(b"No readings on this date", self.operator.get("/report?date=2020-01-01").data)
+        self.assertIn(b"No readings on 2020-01-01", self.operator.get("/report?date=2020-01-01").data)
 
     def test_bad_date(self):
         answer = self.operator.get("/report?date=tomorrow")

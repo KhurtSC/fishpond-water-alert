@@ -6,7 +6,9 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p>{{ message }}</p>
     <p>This cannot be undone.</p>
-    <button type="submit" class="danger">Yes, delete</button>
-    <a class="button secondary" href="{{ cancel_url }}">Cancel</a>
+    <div class="button-row">
+      <button type="submit" class="danger">Yes, delete</button>
+      <a class="button secondary" href="{{ cancel_url }}">Cancel</a>
+    </div>
   </form>
 {% endblock %}

@@ -1,36 +1,49 @@
 {% extends "base.html" %}
+{% from "_ui.html" import date_field, icon, time, value_cell %}
 {% block title %}Daily report{% endblock %}
 {% block content %}
   <h1>Daily log report</h1>
-  <form method="get" class="inline no-print">
-    <label for="date">Date</label>
-    <input id="date" name="date" type="date" value="{{ day if day else '' }}">
+  <form method="get" class="filters no-print">
+    {{ date_field('date', 'Date', day) }}
     <button type="submit">Show</button>
+    {% for name, quick_day in quick_days.items() %}
+    <a class="button secondary" href="{{ url_for('pages.report', date=quick_day) }}" {% if quick_day == day %}aria-current="date"{% endif %}>{{ name }}</a>
+    {% endfor %}
   </form>
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 
   {% if day %}
-  <h2>{{ day }}</h2>
-  <p>{{ rows|length }} reading(s), {{ with_alerts }} with alerts.</p>
-  <p class="no-print">
-    <a class="button" href="{{ url_for('pages.report_csv', date=day) }}">Download CSV</a>
-    <button type="button" onclick="window.print()">Print</button>
-  </p>
+  <div class="page-head">
+    <div>
+      <h2>{{ day }}</h2>
+      <p>{{ rows|length }} reading(s), {{ with_alerts }} with alerts.</p>
+    </div>
+    <div class="button-row no-print">
+      <a class="button secondary" href="{{ url_for('pages.report_csv', date=day) }}">{{ icon('download') }}Download CSV</a>
+      <button type="button" class="secondary icon-button needs-js" data-print aria-label="Print this report" title="Print">{{ icon('print') }}</button>
+    </div>
+  </div>
+  {% if rows %}
   <div class="table-wrap">
-  <table>
+  <table class="cards">
     <caption class="sr">Readings on {{ day }}</caption>
-    <thead><tr><th>Pond</th><th>Time</th><th>pH</th><th>Oxygen</th><th>Temp</th><th>Salinity</th><th>Alerts</th></tr></thead>
+    <thead><tr><th scope="col">Pond</th><th scope="col">Time</th><th scope="col" class="num">pH</th><th scope="col" class="num">Oxygen (mg/L)</th><th scope="col" class="num">Temp (°C)</th><th scope="col" class="num">Salinity (ppt)</th><th scope="col">Alerts</th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
-        <td>{{ r.pond }}</td><td>{{ r.recorded_at }}</td><td>{{ r.ph }}</td><td>{{ r.dissolved_oxygen }}</td>
-        <td>{{ r.temperature }}</td><td>{{ r.salinity }}</td><td>{{ r.alerts or '-' }}</td>
+        <td class="card-title" data-label="Pond">{{ r.pond }}</td>
+        <td data-label="Time">{{ time(r.recorded_at) }}</td>
+        {{ value_cell(r, 'ph') }}
+        {{ value_cell(r, 'dissolved_oxygen') }}
+        {{ value_cell(r, 'temperature') }}
+        {{ value_cell(r, 'salinity') }}
+        <td class="wrap" data-label="Alerts"><div>{% for message in r.messages %}{{ message }}{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">—</span>{% endfor %}</div></td>
       </tr>
-    {% else %}
-      <tr><td colspan="7">No readings on this date.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% else %}
+  <div class="empty">{{ icon('calendar') }}<p>No readings on {{ day }} — pick another date.</p></div>
+  {% endif %}
   {% endif %}
 {% endblock %}

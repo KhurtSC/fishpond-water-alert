@@ -2,7 +2,6 @@
 {% block title %}Upload readings{% endblock %}
 {% block content %}
   <h1>Upload readings from CSV</h1>
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
 
   {% if saved is defined %}
   <section class="card" aria-live="polite">
@@ -15,7 +14,7 @@
       <thead><tr><th>Row</th><th>Reason</th></tr></thead>
       <tbody>
       {% for where, reason in problems %}
-        <tr><td>{{ where }}</td><td>{{ reason }}</td></tr>
+        <tr><td>{{ where }}</td><td class="wrap">{{ reason|fix_ph }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -29,7 +28,9 @@
     <p>Columns needed: <code>pond_id, recorded_at, ph, dissolved_oxygen, temperature, salinity</code>. Maximum 1 MB.</p>
     <p><label for="file">CSV file</label>
        <input id="file" name="file" type="file" accept=".csv,text/csv" required></p>
-    <button type="submit">Upload</button>
-    <a class="button secondary" href="{{ url_for('pages.readings') }}">Back to readings</a>
+    <div class="button-row">
+      <button type="submit">Upload</button>
+      <a class="button secondary" href="{{ url_for('pages.readings') }}">Back to readings</a>
+    </div>
   </form>
 {% endblock %}

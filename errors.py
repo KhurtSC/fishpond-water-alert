@@ -4,13 +4,23 @@ from werkzeug.exceptions import HTTPException
 from models.exceptions import AppError
 
 
+HEADINGS = {403: "You cannot open this", 404: "Page not found"}
+
+
 def error_response(status, code, message):
-    """Answer the API with JSON and a page with simple text."""
+    """Answer the API with JSON and a browser with a page."""
     if request.path.startswith("/api/"):
         return jsonify({"error": {"code": code, "message": message}}), status
     if status == 401:
-        return render_template("login.html", error=message), status
-    return message, status, {"Content-Type": "text/plain; charset=utf-8"}
+        # The login form explains itself, so it needs no message.
+        return render_template("login.html"), status
+    if status >= 500:
+        # Plain text, because drawing a page could fail for the same reason.
+        return message, status, {"Content-Type": "text/plain; charset=utf-8"}
+    heading = HEADINGS.get(status, "That did not work")
+    return render_template(
+        "error.html", status=status, heading=heading, message=message
+    ), status
 
 
 def register_error_handlers(app):
@@ -24,7 +34,10 @@ def register_error_handlers(app):
     def handle_http_error(error):
         # Raised by Flask itself, for example 404 for an unknown address.
         code = error.name.lower().replace(" ", "_")
-        return error_response(error.code, code, error.description)
+        message = error.description
+        if error.code == 404:
+            message = "There is nothing at this address. It may have been deleted."
+        return error_response(error.code, code, message)
 
     @app.errorhandler(OverflowError)
     def handle_huge_number(error):

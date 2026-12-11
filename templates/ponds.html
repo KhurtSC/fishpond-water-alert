@@ -1,27 +1,76 @@
 {% extends "base.html" %}
+{% from "_ui.html" import badge, icon, time %}
 {% block title %}Ponds{% endblock %}
+{% macro status(pond) %}
+{% if pond.open_alerts %}{{ badge('danger' if pond.critical else 'warning', pond.open_alerts ~ ' open alert' ~ ('s' if pond.open_alerts > 1 else ''), 'critical' if pond.critical else 'alert') }}
+{% elif pond.recorded_at %}{{ badge('success', 'OK', 'check') }}
+{% else %}{{ badge('neutral', 'No readings', 'minus') }}{% endif %}
+{% endmacro %}
+{% macro latest(pond) %}
+{% if pond.recorded_at %}
+{{ time(pond.recorded_at) }}
+<span class="values muted">pH {{ pond.ph|number('ph') }} · {{ pond.dissolved_oxygen|number('dissolved_oxygen') }} mg/L · {{ pond.temperature|number('temperature') }} °C · {{ pond.salinity|number('salinity') }} ppt</span>
+{% else %}<span class="muted">none yet</span>{% endif %}
+{% endmacro %}
+{% macro actions(pond) %}
+<a href="{{ url_for('pages.pond_form', pond_id=pond.id) }}">{{ icon('edit') }}Edit<span class="sr"> {{ pond.name }}</span></a>
+<a class="delete" href="{{ url_for('pages.pond_delete', pond_id=pond.id) }}" data-confirm="Delete {{ pond.name }}? This cannot be undone.">{{ icon('delete') }}Delete<span class="sr"> {{ pond.name }}</span></a>
+{% endmacro %}
 {% block content %}
-  <h1>Ponds</h1>
-  {% if user.role == 'operator' %}<p><a class="button" href="{{ url_for('pages.pond_form') }}">Add pond</a></p>{% endif %}
+  {% set is_operator = user.role == 'operator' %}
+  <div class="page-head">
+    <h1>Ponds</h1>
+    {% if is_operator %}<a class="button" href="{{ url_for('pages.pond_form') }}">{{ icon('plus') }}Add pond</a>{% endif %}
+  </div>
+  <div class="toolbar" data-toolbar>
+  <nav class="segments" aria-label="View">
+    <a href="{{ url_for('pages.ponds') }}" {% if view == 'list' %}aria-current="page"{% endif %}>List</a>
+    <a href="{{ url_for('pages.ponds', view='grid') }}" {% if view == 'grid' %}aria-current="page"{% endif %}>By location</a>
+  </nav>
+  </div>
+
+  {% if view == 'grid' %}
+  {% for location, members in ponds|groupby('location') %}
+  <h2>{{ location }} <span class="muted small">{{ members|length }} pond{{ 's' if members|length > 1 }}</span></h2>
+  <ul class="pond-grid">
+    {% for pond in members %}
+    <li class="card">
+      <div class="page-head"><h3>{{ pond.name }}</h3>{{ status(pond) }}</div>
+      <p class="muted">{{ pond.fish_species }} · {{ pond.reading_count }} reading(s)</p>
+      <div>{{ latest(pond) }}</div>
+      {% if is_operator %}<p class="actions">{{ actions(pond) }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No ponds yet.</p>
+  {% endfor %}
+
+  {% else %}
   <div class="table-wrap">
-  <table>
+  <table class="cards" data-table="ponds">
     <caption class="sr">All ponds</caption>
-    <thead><tr><th>Name</th><th>Location</th><th>Fish</th><th>Readings</th>{% if user.role == 'operator' %}<th>Actions</th>{% endif %}</tr></thead>
+    <thead><tr>
+      <th scope="col" data-sortable>Name</th><th scope="col" data-sortable>Location</th><th scope="col" data-sortable>Fish</th>
+      <th scope="col" data-sortable>Status</th><th scope="col" data-sortable>Latest reading</th><th scope="col" class="num" data-sortable>Readings</th>
+      {% if is_operator %}<th scope="col" class="actions"><span class="sr">Actions</span></th>{% endif %}
+    </tr></thead>
     <tbody>
     {% for pond in ponds %}
       <tr>
-        <td>{{ pond.name }}</td><td>{{ pond.location }}</td><td>{{ pond.fish_species }}</td><td>{{ pond.reading_count }}</td>
-        {% if user.role == 'operator' %}
-        <td class="actions">
-          <a href="{{ url_for('pages.pond_form', pond_id=pond.id) }}">Edit</a>
-          <a href="{{ url_for('pages.pond_delete', pond_id=pond.id) }}">Delete</a>
-        </td>
-        {% endif %}
+        <td class="card-title" data-label="Name">{{ pond.name }}</td>
+        <td data-label="Location">{{ pond.location }}</td>
+        <td data-label="Fish">{{ pond.fish_species }}</td>
+        <td data-label="Status" data-sort="{{ (1000 if pond.critical else 0) + pond.open_alerts }}">{{ status(pond) }}</td>
+        <td data-label="Latest" data-sort="{{ pond.recorded_at or '' }}"><div>{{ latest(pond) }}</div></td>
+        <td class="num" data-label="Readings">{{ pond.reading_count }}</td>
+        {% if is_operator %}<td class="actions">{{ actions(pond) }}</td>{% endif %}
       </tr>
     {% else %}
-      <tr><td colspan="5">No ponds yet.</td></tr>
+      <tr><td colspan="7">No ponds yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% endif %}
 {% endblock %}

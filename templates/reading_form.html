@@ -2,7 +2,6 @@
 {% block title %}{{ 'Edit' if editing else 'Add' }} reading{% endblock %}
 {% block content %}
   <h1>{{ 'Edit' if editing else 'Add' }} reading</h1>
-  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" class="card narrow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p><label for="pond_id">Pond</label>
@@ -21,7 +20,9 @@
        <input id="temperature" name="temperature" type="number" step="any" inputmode="decimal" value="{{ values.get('temperature', '') }}" required></p>
     <p><label for="salinity">Salinity (ppt)</label>
        <input id="salinity" name="salinity" type="number" step="any" inputmode="decimal" value="{{ values.get('salinity', '') }}" required></p>
-    <button type="submit">Save</button>
-    <a class="button secondary" href="{{ url_for('pages.readings') }}">Cancel</a>
+    <div class="button-row">
+      <button type="submit">Save</button>
+      <a class="button secondary" href="{{ url_for('pages.readings') }}">Cancel</a>
+    </div>
   </form>
 {% endblock %}

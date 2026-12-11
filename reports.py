@@ -6,6 +6,7 @@ import io
 from datetime import date, datetime
 
 from db import fetch_all
+from display import fix_ph
 from models.exceptions import ValidationError
 
 COLUMNS = [
@@ -45,7 +46,7 @@ def get_daily_report(day):
     report = []
     for row in rows:
         entry = dict(row)
-        entry["alerts"] = entry["alerts"] or ""  # no alerts: empty text, not None
+        entry["alerts"] = fix_ph(entry["alerts"] or "")  # no alerts: empty text, not None
         report.append(entry)
     return report
 

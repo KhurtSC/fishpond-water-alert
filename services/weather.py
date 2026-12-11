@@ -1,4 +1,5 @@
 import time
+from datetime import date
 
 import requests
 
@@ -8,7 +9,7 @@ UNAVAILABLE = {"ok": False, "message": "Weather is unavailable right now."}
 _cache = {}
 
 
-def get_weather(latitude=14.60, longitude=120.98):
+def get_weather(latitude=14.60, longitude=120.98, name="Manila"):
     """Return today's forecast, reusing a recent answer when possible."""
     place = (latitude, longitude)
     if place in _cache:
@@ -29,6 +30,8 @@ def get_weather(latitude=14.60, longitude=120.98):
         daily = response.json()["daily"]
         weather = {
             "ok": True,
+            "place": name,
+            "date": daily.get("time", [date.today().isoformat()])[0],
             "max_temperature": daily["temperature_2m_max"][0],
             "rain_mm": daily["precipitation_sum"][0],
         }
