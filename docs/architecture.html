@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<!-- One file for both places: it opens by itself, and /architecture sends it.
+     The styles are inside, so it needs no other file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System architecture · Fish Pond Water Alert</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #eef5f9; --surface: #ffffff; --text: #1e293b; --heading: #0f172a;
+    --muted: #4f5d70; --border: #d6e2ea; --link: #0e6a84; --code: #e6f0f6;
+    /* One colour for each layer */
+    --users: #7a4f00; --hosting: #5b4b9a; --frontend: #0e6a84;
+    --backend: #17663a; --data: #1b5891; --external: #a3241a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0f1a20; --surface: #17262e; --text: #dbe7ec; --heading: #f3f8fa;
+      --muted: #a3b5be; --border: #2c414c; --link: #7cc9e2; --code: #22363f;
+      --users: #f0c060; --hosting: #b9abf2; --frontend: #7cc9e2;
+      --backend: #7fd3a0; --data: #8fbff0; --external: #ff9c90;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 1.0625rem/1.5 "Segoe UI", -apple-system, Roboto, "Noto Sans", sans-serif; color: var(--text); background: var(--page); }
+  header, main, footer { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+  main { padding-top: 0; }
+  h1, h2, h3 { margin: 0; line-height: 1.2; color: var(--heading); }
+  h1 { font-size: 1.875rem; }
+  h2 { margin: 48px 0 8px; font-size: 1.5rem; }
+  h3 { font-size: 1.0625rem; }
+  p { max-width: 70ch; margin: 8px 0 16px; }
+  a { color: var(--link); }
+  a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+  code { padding: 1px 5px; font-size: 0.875em; overflow-wrap: anywhere; background: var(--code); border-radius: 4px; }
+  .muted, footer { color: var(--muted); }
+
+  /* Status label: a symbol and a word, so it never depends on colour */
+  .status { display: inline-block; padding: 1px 10px; font-size: 0.875rem; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; border-radius: 99px; }
+  .live { color: var(--backend); }
+  .live::before { content: "● "; }
+  .inactive { color: var(--muted); }
+  .inactive::before { content: "○ "; }
+  .simulated { color: var(--users); }
+  .simulated::before { content: "◆ "; }
+  .planned { color: var(--hosting); border-style: dashed; }
+  .planned::before { content: "◇ "; }
+  .legend { display: grid; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; }
+
+  /* Layers: a coloured edge names the layer */
+  .layer { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--layer); border-radius: 10px; }
+  .layer > h3 { margin-bottom: 12px; color: var(--layer); }
+  .boxes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .boxes li { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+  .boxes strong { display: block; color: var(--heading); }
+  .boxes .status { margin-top: 8px; }
+  .link { margin: 0; padding: 10px 16px; font-size: 0.9375rem; color: var(--muted); }
+  .link::before { content: "↕ "; font-weight: 700; color: var(--heading); }
+  .users { --layer: var(--users); }
+  .hosting { --layer: var(--hosting); }
+  .frontend { --layer: var(--frontend); }
+  .backend { --layer: var(--backend); }
+  .data { --layer: var(--data); }
+  .external { --layer: var(--external); }
+
+  /* Numbered steps: pipelines and flows */
+  .steps { display: grid; gap: 12px; margin: 16px 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; counter-increment: step; }
+  .steps strong { display: block; color: var(--heading); }
+  .steps strong::before { content: counter(step) ". "; }
+
+  .swatches { display: grid; gap: 8px 24px; margin: 16px 0; padding: 0; list-style: none; }
+  .swatches li::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; background: var(--layer); border-radius: 4px; }
+
+  @media (min-width: 700px) {
+    .boxes, .steps { grid-template-columns: repeat(3, 1fr); }
+    .legend, .swatches { grid-template-columns: repeat(2, 1fr); }
+    .flow { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fish Pond Water Alert: system architecture</h1>
+  <p>A web app that logs water readings from fish ponds, warns when a value is outside its limit, and shows trends and a daily report.
+    <a href="https://fishpond-water-alert.onrender.com">Open the live system</a></p>
+  <ul class="legend" aria-label="Status legend">
+    <li><span class="status live">Live</span> built and in use</li>
+    <li><span class="status inactive">Inactive</span> built, used only as a backup</li>
+    <li><span class="status simulated">Simulated</span> works with made-up data</li>
+    <li><span class="status planned">Planned</span> not built yet (none now)</li>
+  </ul>
+</header>
+
+<main>
+  <h2>Layers</h2>
+  <p>A request goes down through the layers, and the answer comes back up. The line between two layers says how they are connected.</p>
+
+  <section class="layer users">
+    <h3>Users</h3>
+    <ul class="boxes">
+      <li><strong>Operator</strong> Manages ponds, limits and users, resolves alerts, opens the report and runs the pipeline. <br><span class="status live">Live</span></li>
+      <li><strong>Caretaker</strong> Records readings, uploads CSV files and views alerts. <br><span class="status live">Live</span></li>
+      <li><strong>Sample accounts</strong> 20 of each role, with made-up names. <br><span class="status simulated">Simulated</span></li>
+    </ul>
+  </section>
+  <p class="link">HTTPS, from a browser on a phone or computer</p>
+
+  <section class="layer hosting">
+    <h3>Hosting: Render, free plan</h3>
+    <ul class="boxes">
+      <li><strong>Web service</strong> Runs <code>gunicorn app:app</code> with one worker. <br><span class="status live">Live</span></li>
+      <li><strong>Environment variables</strong> <code>SECRET_KEY</code> is created by Render and is never in Git. <br><span class="status live">Live</span></li>
+      <li><strong>Health check</strong> Render asks <code>/health</code> if the app is running. <br><span class="status live">Live</span></li>
+    </ul>
+  </section>
+  <p class="link">gunicorn passes each request to Flask, and Flask sends back HTML, JSON, PNG or CSV</p>
+
+  <section class="layer frontend">
+    <h3>Frontend: HTML, CSS and a little JavaScript</h3>
+    <ul class="boxes">
+      <li><strong>Pages</strong> Jinja templates in <code>templates/</code>, filled in by the server. <br><span class="status live">Live</span></li>
+      <li><strong>Trend charts</strong> <code>app.js</code> draws them from <code>/charts/&lt;pond&gt;.json</code>. <br><span class="status live">Live</span></li>
+      <li><strong>Chart images</strong> Matplotlib PNG files, shown only when JavaScript is off. <br><span class="status inactive">Inactive</span></li>
+    </ul>
+  </section>
+  <p class="link">Forms send POST with a session cookie and a form token. API clients send JSON to <code>/api</code></p>
+
+  <section class="layer backend">
+    <h3>Backend: Python and Flask</h3>
+    <ul class="boxes">
+      <li><strong>Login and roles</strong> <code>auth.py</code> checks who is logged in and what they may do. <br><span class="status live">Live</span></li>
+      <li><strong>Page routes</strong> <code>pages.py</code> reads forms and shows pages. <br><span class="status live">Live</span></li>
+      <li><strong>REST API</strong> <code>api.py</code> answers with JSON and status codes. <br><span class="status live">Live</span></li>
+      <li><strong>Models</strong> <code>models/</code> holds the rules for users, ponds, readings, alerts and limits. <br><span class="status live">Live</span></li>
+      <li><strong>Pipeline</strong> <code>pipeline/</code> processes CSV files in six stages. <br><span class="status live">Live</span></li>
+      <li><strong>Weather service</strong> <code>services/weather.py</code> keeps an answer for 30 minutes. <br><span class="status live">Live</span></li>
+    </ul>
+  </section>
+  <p class="link">SQL through <code>db.py</code>, always with <code>?</code> placeholders</p>
+
+  <section class="layer data">
+    <h3>Data</h3>
+    <ul class="boxes">
+      <li><strong>SQLite database</strong> Six tables: users, ponds, readings, alerts, limits and pipeline_runs. <br><span class="status live">Live</span></li>
+      <li><strong>CSV files</strong> Input in <code>data/raw</code>, results in <code>data/processed</code>. <br><span class="status live">Live</span></li>
+      <li><strong>Sample data</strong> Added by <code>scripts/seed.py</code> when there are no users. <br><span class="status simulated">Simulated</span></li>
+    </ul>
+  </section>
+  <p class="link">The weather service in the backend, not the database, sends HTTPS GET with a 5-second timeout and receives JSON</p>
+
+  <section class="layer external">
+    <h3>External APIs</h3>
+    <ul class="boxes">
+      <li><strong>Open-Meteo</strong> Today's highest temperature and rain. No key is needed. If it fails, the Dashboard says so and keeps working. <br><span class="status live">Live</span></li>
+    </ul>
+  </section>
+
+  <h2>Build and deployment</h2>
+  <ol class="steps">
+    <li><strong>Branch</strong> A member works on a feature branch and runs the tests.</li>
+    <li><strong>Pull request</strong> The branch is pushed to GitHub and merged into <code>main</code>.</li>
+    <li><strong>Build</strong> Render runs <code>pip install -r requirements.txt</code>.</li>
+    <li><strong>Start</strong> Render runs <code>gunicorn app:app --workers 1</code>.</li>
+    <li><strong>Prepare data</strong> The app creates missing tables and adds sample data if there are no users.</li>
+    <li><strong>Check</strong> Render calls <code>/health</code>, then visitors get the new version.</li>
+  </ol>
+
+  <h2>Processing pipeline</h2>
+  <p>Started with <code>python -m pipeline.run</code> or <strong>Run now</strong> on the Pipeline page. Each run saves its counts, times and rejected rows.</p>
+  <ol class="steps">
+    <li><strong>Acquire</strong> Read every CSV file in <code>data/raw</code>.</li>
+    <li><strong>Validate</strong> Leave out rows with missing or impossible values, with a reason.</li>
+    <li><strong>Clean</strong> Keep one reading for each pond and time.</li>
+    <li><strong>Process</strong> Compare each value with the saved limits and create alerts.</li>
+    <li><strong>Store</strong> Save readings and alerts in SQLite and a CSV file.</li>
+    <li><strong>Serve</strong> Write a summary with the totals.</li>
+  </ol>
+  <p>The weather is not a stage. The Dashboard asks the weather service separately, so the pipeline also works when Open-Meteo is down.</p>
+
+  <h2>Flow 1: a caretaker records an unsafe reading</h2>
+  <ol class="steps flow">
+    <li><strong>Send the form</strong> The browser posts the reading to <code>/readings/new</code> with the form token.</li>
+    <li><strong>Check the user</strong> <code>login_required</code> makes sure somebody is logged in.</li>
+    <li><strong>Check the values</strong> <code>Reading</code> calls <code>validate_reading()</code>. A bad value shows the form again with the reason.</li>
+    <li><strong>Find alerts</strong> <code>find_alerts()</code> compares the values with the limits. Oxygen 2.8 is below 4, so there is one alert.</li>
+    <li><strong>Save</strong> <code>save_readings()</code> stores the reading and its alert together.</li>
+    <li><strong>Show</strong> The Readings page shows the alert, and the Dashboard now counts it as open.</li>
+  </ol>
+
+  <h2>Flow 2: an operator opens the Dashboard</h2>
+  <ol class="steps flow">
+    <li><strong>Ask for the page</strong> The browser opens <code>/</code> with its session cookie.</li>
+    <li><strong>Read the database</strong> <code>dashboard()</code> loads the ponds, their latest readings and the open alerts.</li>
+    <li><strong>Get the weather</strong> <code>get_weather()</code> uses a saved answer if it is younger than 30 minutes. Otherwise it asks Open-Meteo.</li>
+    <li><strong>Handle a failure</strong> If Open-Meteo does not answer correctly, the text is "Weather is unavailable right now."</li>
+    <li><strong>Send the page</strong> Flask fills in <code>home.html</code> and returns it.</li>
+    <li><strong>Draw the charts</strong> <code>app.js</code> asks for <code>/charts/1.json</code> and draws the four trends.</li>
+  </ol>
+
+  <h2>Colour legend</h2>
+  <ul class="swatches">
+    <li class="users">Users</li>
+    <li class="hosting">Hosting</li>
+    <li class="frontend">Frontend</li>
+    <li class="backend">Backend</li>
+    <li class="data">Data</li>
+    <li class="external">External APIs</li>
+  </ul>
+
+  <h2>Not built</h2>
+  <p>These were left out to keep the project simple:</p>
+  <ul>
+    <li>Sensors or other IoT devices. Readings are typed in or uploaded.</li>
+    <li>SMS or email alerts. Alerts are shown on screen only.</li>
+    <li>Payments, and roles other than operator and caretaker.</li>
+    <li>Permanent storage on the live site. The free plan resets the database when the service restarts, and the sample data is added again.</li>
+  </ul>
+</main>
+
+<footer>Fish Pond Water Quality Log and Alert System</footer>
+</body>
+</html>

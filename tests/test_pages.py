@@ -1,5 +1,6 @@
 """Tests for the pages: layout, forms, dashboard and report."""
 
+import re
 import tempfile
 from io import BytesIO
 from unittest.mock import patch
@@ -617,3 +618,33 @@ class TestReportPage(PageTestCase):
 
     def test_caretaker_cannot_export(self):
         self.assertEqual(self.caretaker.get("/report.csv").status_code, 403)
+
+
+class TestProjectPages(PageTestCase):
+    def test_architecture_needs_no_login(self):
+        page = self.visitor.get("/architecture")
+        self.addCleanup(page.close)
+        self.assertEqual(page.status_code, 200)
+        text = page.get_data(as_text=True)
+        for word in ("Live", "Inactive", "Simulated", "Planned", "Open-Meteo", "Not built"):
+            self.assertIn(word, text)
+
+    def test_compare_has_every_point(self):
+        page = self.caretaker.get("/compare").get_data(as_text=True)
+        self.assertEqual(page.count('data-label="Point"'), 10)
+
+    def test_every_compare_picture_exists(self):
+        page = self.operator.get("/compare").get_data(as_text=True)
+        pictures = re.findall(r'src="(/screenshots/[^"]+)"', page)
+        self.assertEqual(len(pictures), 8)  # 2 screens, 2 versions, 2 sizes
+        for url in pictures:
+            answer = self.operator.get(url)
+            self.addCleanup(answer.close)
+            self.assertEqual(answer.mimetype, "image/png", url)
+
+    def test_compare_needs_login(self):
+        self.assertEqual(self.visitor.get("/compare").status_code, 401)
+
+    def test_screenshots_stay_in_their_folder(self):
+        for name in ("missing.png", "../pipeline.md", "..%2f..%2fapp.py"):
+            self.assertEqual(self.operator.get(f"/screenshots/{name}").status_code, 404, name)
