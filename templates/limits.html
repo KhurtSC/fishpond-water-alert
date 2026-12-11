@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Limits{% endblock %}
+{% block content %}
+  <h1>Alert limits</h1>
+  <p class="note">A value exactly on a limit is normal. Confirm these limits against a fisheries source for your fish species
+    {% if species %}({{ species|join(', ') }}){% endif %} before relying on them.</p>
+  <div class="table-wrap">
+  <table>
+    <caption class="sr">Limits for each measure</caption>
+    <thead><tr><th>Measure</th><th>Minimum</th><th>Maximum</th>{% if user.role == 'operator' %}<th>Action</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for measure, (low, high) in limits.items() %}
+      <tr>
+        <td>{{ measure.replace('_', ' ')|capitalize }}</td>
+        <td>{{ low if low is not none else 'no limit' }}</td>
+        <td>{{ high if high is not none else 'no limit' }}</td>
+        {% if user.role == 'operator' %}<td><a href="{{ url_for('pages.limit_form', measure=measure) }}">Edit</a></td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endblock %}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Home{% endblock %} · Fish Pond Water Alert</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('home') }}">Fish Pond Water Alert</a>
+    {% if user %}
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="{{ url_for('home') }}">Dashboard</a></li>
+        <li><a href="{{ url_for('pages.alerts') }}">Alerts</a></li>
+        <li><a href="{{ url_for('pages.readings') }}">Readings</a></li>
+        <li><a href="{{ url_for('pages.ponds') }}">Ponds</a></li>
+        <li><a href="{{ url_for('pages.limits') }}">Limits</a></li>
+        {% if user.can_manage_users() %}
+        <li><a href="{{ url_for('pages.users') }}">Users</a></li>
+        <li><a href="{{ url_for('pages.report') }}">Report</a></li>
+        <li><a href="{{ url_for('pages.pipeline_page') }}">Pipeline</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+    <form class="logout" method="post" action="{{ url_for('auth.logout') }}">
+      <span>{{ user.full_name }} ({{ user.role }})</span>
+      <button type="submit">Log out</button>
+    </form>
+    {% endif %}
+  </header>
+
+  <main id="main">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="flash {{ category }}" {% if category == 'error' %}role="alert"{% endif %}>{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>CS-09 · Fish Pond Water Quality Log and Alert System · made-up data only</footer>
+</body>
+</html>

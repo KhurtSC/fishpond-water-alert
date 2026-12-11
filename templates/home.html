@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <h1>Dashboard</h1>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="alerts-h">
+      <h2 id="alerts-h">Open alerts: {{ open_count }}</h2>
+      {% if alerts %}
+      <ul class="plain">
+        {% for alert in alerts %}
+        <li><strong>{{ alert.pond }}</strong> · {{ alert.recorded_at }}<br>{{ alert.message }}</li>
+        {% endfor %}
+      </ul>
+      <p><a href="{{ url_for('pages.alerts') }}">See all alerts</a></p>
+      {% else %}
+      <p>No open alerts. All readings are within their limits.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="weather-h">
+      <h2 id="weather-h">Weather today</h2>
+      {% if weather.ok %}
+      <p>Highest temperature: <strong>{{ weather.max_temperature }} °C</strong></p>
+      <p>Rain: <strong>{{ weather.rain_mm }} mm</strong></p>
+      {% else %}
+      <p>{{ weather.message }}</p>
+      {% endif %}
+      <p class="small">Source: Open-Meteo</p>
+    </section>
+  </div>
+
+  <h2>Trends</h2>
+  {% if pond_id %}
+  <form method="get" class="inline">
+    <label for="pond">Pond</label>
+    <select id="pond" name="pond">
+      {% for pond in ponds %}
+      <option value="{{ pond.id }}" {% if pond.id == pond_id %}selected{% endif %}>{{ pond.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Show</button>
+  </form>
+  <div class="charts">
+    {% for key, info in measures.items() %}
+    <img src="{{ url_for('pages.chart', pond_id=pond_id, measure=key) }}"
+         alt="Line chart of {{ info[0] }} for the selected pond over its latest readings"
+         width="600" height="300" loading="lazy">
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>There are no ponds yet.</p>
+  {% endif %}
+{% endblock %}

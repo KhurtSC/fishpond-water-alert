@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Daily report{% endblock %}
+{% block content %}
+  <h1>Daily log report</h1>
+  <form method="get" class="inline no-print">
+    <label for="date">Date</label>
+    <input id="date" name="date" type="date" value="{{ day if day else '' }}">
+    <button type="submit">Show</button>
+  </form>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if day %}
+  <h2>{{ day }}</h2>
+  <p>{{ rows|length }} reading(s), {{ with_alerts }} with alerts.</p>
+  <p class="no-print">
+    <a class="button" href="{{ url_for('pages.report_csv', date=day) }}">Download CSV</a>
+    <button type="button" onclick="window.print()">Print</button>
+  </p>
+  <div class="table-wrap">
+  <table>
+    <caption class="sr">Readings on {{ day }}</caption>
+    <thead><tr><th>Pond</th><th>Time</th><th>pH</th><th>Oxygen</th><th>Temp</th><th>Salinity</th><th>Alerts</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.pond }}</td><td>{{ r.recorded_at }}</td><td>{{ r.ph }}</td><td>{{ r.dissolved_oxygen }}</td>
+        <td>{{ r.temperature }}</td><td>{{ r.salinity }}</td><td>{{ r.alerts or '-' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7">No readings on this date.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+{% endblock %}

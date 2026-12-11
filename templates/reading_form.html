@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} reading{% endblock %}
+{% block content %}
+  <h1>{{ 'Edit' if editing else 'Add' }} reading</h1>
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="card narrow">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p><label for="pond_id">Pond</label>
+       <select id="pond_id" name="pond_id" required>
+         {% for pond in ponds %}
+         <option value="{{ pond.id }}" {% if pond.id|string == values.get('pond_id')|string %}selected{% endif %}>{{ pond.name }}</option>
+         {% endfor %}
+       </select></p>
+    <p><label for="recorded_at">Date and time</label>
+       <input id="recorded_at" name="recorded_at" type="datetime-local" value="{{ values.get('recorded_at', '') }}" required></p>
+    <p><label for="ph">pH (0 to 14)</label>
+       <input id="ph" name="ph" type="number" step="any" inputmode="decimal" value="{{ values.get('ph', '') }}" required></p>
+    <p><label for="dissolved_oxygen">Dissolved oxygen (mg/L)</label>
+       <input id="dissolved_oxygen" name="dissolved_oxygen" type="number" step="any" inputmode="decimal" value="{{ values.get('dissolved_oxygen', '') }}" required></p>
+    <p><label for="temperature">Temperature (°C)</label>
+       <input id="temperature" name="temperature" type="number" step="any" inputmode="decimal" value="{{ values.get('temperature', '') }}" required></p>
+    <p><label for="salinity">Salinity (ppt)</label>
+       <input id="salinity" name="salinity" type="number" step="any" inputmode="decimal" value="{{ values.get('salinity', '') }}" required></p>
+    <button type="submit">Save</button>
+    <a class="button secondary" href="{{ url_for('pages.readings') }}">Cancel</a>
+  </form>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Readings{% endblock %}
+{% block content %}
+  <h1>Readings</h1>
+  <p>
+    <a class="button" href="{{ url_for('pages.reading_form') }}">Add reading</a>
+    <a class="button secondary" href="{{ url_for('pages.reading_upload') }}">Upload CSV</a>
+  </p>
+  <form method="get" class="inline">
+    <label for="pond">Pond</label>
+    <select id="pond" name="pond">
+      <option value="">All ponds</option>
+      {% for pond in ponds %}
+      <option value="{{ pond.id }}" {% if pond.id == pond_id %}selected{% endif %}>{{ pond.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+  <div class="table-wrap">
+  <table>
+    <caption class="sr">Readings, newest first</caption>
+    <thead><tr><th>Pond</th><th>Time</th><th>pH</th><th>Oxygen (mg/L)</th><th>Temp (°C)</th><th>Salinity (ppt)</th><th>Alerts</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for r in readings %}
+      <tr>
+        <td>{{ r.pond_name }}</td><td>{{ r.recorded_at }}</td><td>{{ r.ph }}</td>
+        <td>{{ r.dissolved_oxygen }}</td><td>{{ r.temperature }}</td><td>{{ r.salinity }}</td>
+        <td>{% if r.alert_count %}<span class="badge">{{ r.alert_count }}</span>{% else %}0{% endif %}</td>
+        <td class="actions">
+          <a href="{{ url_for('pages.reading_form', reading_id=r.id) }}">Edit</a>
+          <a href="{{ url_for('pages.reading_delete', reading_id=r.id) }}">Delete</a>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8">No readings found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="pager">
+    {% if page > 1 %}<a href="{{ url_for('pages.readings', page=page - 1, pond=pond_id) }}">Previous</a>{% endif %}
+    Page {{ page }}
+    {% if has_next %}<a href="{{ url_for('pages.readings', page=page + 1, pond=pond_id) }}">Next</a>{% endif %}
+  </p>
+{% endblock %}

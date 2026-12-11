@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+  <h1>Alerts</h1>
+  <p>
+    {% for name in statuses %}
+      <a class="button {{ '' if name == status else 'secondary' }}" href="{{ url_for('pages.alerts', status=name) }}">{{ name|capitalize }}</a>
+    {% endfor %}
+  </p>
+  <div class="table-wrap">
+  <table>
+    <caption class="sr">{{ status|capitalize }} alerts</caption>
+    <thead><tr><th>Pond</th><th>Time</th><th>Alert</th>{% if user.role == 'operator' %}<th>Action</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for a in alerts %}
+      <tr>
+        <td>{{ a.pond }}</td><td>{{ a.recorded_at }}</td><td>{{ a.message }}</td>
+        {% if user.role == 'operator' %}
+        <td>
+          <form method="post" action="{{ url_for('pages.alert_status', alert_id=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="back" value="{{ status }}">
+            <input type="hidden" name="status" value="{{ 'open' if a.status == 'resolved' else 'resolved' }}">
+            <button type="submit">{{ 'Reopen' if a.status == 'resolved' else 'Resolve' }}</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="4">No {{ status }} alerts.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endblock %}
