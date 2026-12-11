@@ -1,4 +1,12 @@
+Command: python -W ignore::ResourceWarning -m unittest discover -s tests -v
+Date: 2026-12-12, Python 3.13.7
+
+test_blank_rows_are_skipped (test_acquire.TestAcquire.test_blank_rows_are_skipped) ... ok
+test_empty_folder (test_acquire.TestAcquire.test_empty_folder) ... ok
 test_empty_form_list (test_acquire.TestAcquire.test_empty_form_list) ... ok
+test_file_without_rows (test_acquire.TestAcquire.test_file_without_rows) ... ok
+test_finds_files_in_subfolders (test_acquire.TestAcquire.test_finds_files_in_subfolders) ... ok
+test_missing_column (test_acquire.TestAcquire.test_missing_column) ... ok
 test_missing_file (test_acquire.TestAcquire.test_missing_file) ... ok
 test_reads_sample_file (test_acquire.TestAcquire.test_reads_sample_file) ... ok
 test_both_roles_can_manage_readings (test_api.TestAccess.test_both_roles_can_manage_readings) ... ok
@@ -57,6 +65,7 @@ test_username_ignores_case_and_spaces (test_auth.TestLogin.test_username_ignores
 test_empty_list (test_clean.TestClean.test_empty_list) ... ok
 test_keeps_different_ponds (test_clean.TestClean.test_keeps_different_ponds) ... ok
 test_removes_duplicate (test_clean.TestClean.test_removes_duplicate) ... ok
+test_second_run_forgets_old_duplicates (test_clean.TestClean.test_second_run_forgets_old_duplicates) ... ok
 test_bad_records_are_skipped (test_database.TestDatabase.test_bad_records_are_skipped) ... ok
 test_failure_saves_nothing (test_database.TestDatabase.test_failure_saves_nothing) ... ok
 test_limits_start_with_the_defaults (test_database.TestDatabase.test_limits_start_with_the_defaults) ... ok
@@ -95,25 +104,36 @@ test_username_length_boundary (test_models.TestUser.test_username_length_boundar
 test_wrong_usernames (test_models.TestUser.test_wrong_usernames) ... ok
 test_bad_status (test_pages.TestAlerts.test_bad_status) ... ok
 test_caretaker_cannot_resolve (test_pages.TestAlerts.test_caretaker_cannot_resolve) ... ok
+test_filter_by_measure_and_pond (test_pages.TestAlerts.test_filter_by_measure_and_pond) ... ok
+test_message_in_another_format_is_still_shown (test_pages.TestAlerts.test_message_in_another_format_is_still_shown) ... ok
+test_old_messages_are_shown_as_ph (test_pages.TestAlerts.test_old_messages_are_shown_as_ph) ... ok
 test_open_alerts_are_listed (test_pages.TestAlerts.test_open_alerts_are_listed) ... ok
 test_operator_resolves_alert (test_pages.TestAlerts.test_operator_resolves_alert) ... ok
+test_pond_status (test_pages.TestAlerts.test_pond_status) ... ok
+test_resolve_all_for_one_pond (test_pages.TestAlerts.test_resolve_all_for_one_pond) ... ok
+test_resolve_all_is_refused (test_pages.TestAlerts.test_resolve_all_is_refused) ... ok
+test_resolve_all_respects_the_measure_filter (test_pages.TestAlerts.test_resolve_all_respects_the_measure_filter) ... ok
 test_unknown_status_falls_back_to_open (test_pages.TestAlerts.test_unknown_status_falls_back_to_open) ... ok
+test_chart_data (test_pages.TestDashboard.test_chart_data) ... ok
 test_chart_is_a_png (test_pages.TestDashboard.test_chart_is_a_png) ... ok
 test_chart_needs_login (test_pages.TestDashboard.test_chart_needs_login) ... ok
+test_chart_themes (test_pages.TestDashboard.test_chart_themes) ... ok
 test_chart_unknown_measure_or_pond (test_pages.TestDashboard.test_chart_unknown_measure_or_pond) ... ok
 test_chart_with_one_sided_limit (test_pages.TestDashboard.test_chart_with_one_sided_limit) ... ok
 test_chart_without_readings (test_pages.TestDashboard.test_chart_without_readings) ... ok
 test_charts_have_alt_text (test_pages.TestDashboard.test_charts_have_alt_text) ... ok
+test_error_page (test_pages.TestDashboard.test_error_page) ... ok
 test_failing_weather_service_does_not_break_page (test_pages.TestDashboard.test_failing_weather_service_does_not_break_page) ... ok
 test_no_ponds (test_pages.TestDashboard.test_no_ponds) ... ok
+test_pond_tiles_show_the_worst_alert (test_pages.TestDashboard.test_pond_tiles_show_the_worst_alert) ... ok
 test_shows_open_alert_count (test_pages.TestDashboard.test_shows_open_alert_count) ... ok
 test_shows_weather (test_pages.TestDashboard.test_shows_weather) ... ok
 test_weather_failure_is_friendly (test_pages.TestDashboard.test_weather_failure_is_friendly) ... ok
 test_caretaker_cannot_open_operator_pages (test_pages.TestLayout.test_caretaker_cannot_open_operator_pages) ... ok
 test_caretaker_does_not_see_operator_links (test_pages.TestLayout.test_caretaker_does_not_see_operator_links) ... ok
 test_login_page_uses_layout (test_pages.TestLayout.test_login_page_uses_layout) ... ok
+test_menu_marks_the_current_page (test_pages.TestLayout.test_menu_marks_the_current_page) ... ok
 test_operator_sees_every_link (test_pages.TestLayout.test_operator_sees_every_link) ... ok
-test_pipeline_placeholder (test_pages.TestLayout.test_pipeline_placeholder) ... ok
 test_post_without_form_token_is_refused (test_pages.TestLayout.test_post_without_form_token_is_refused) ... ok
 test_visitor_is_sent_to_login (test_pages.TestLayout.test_visitor_is_sent_to_login) ... ok
 test_both_empty_is_refused (test_pages.TestLimits.test_both_empty_is_refused) ... ok
@@ -124,6 +144,11 @@ test_min_not_below_max (test_pages.TestLimits.test_min_not_below_max) ... ok
 test_operator_changes_limit (test_pages.TestLimits.test_operator_changes_limit) ... ok
 test_text_is_refused (test_pages.TestLimits.test_text_is_refused) ... ok
 test_unknown_measure (test_pages.TestLimits.test_unknown_measure) ... ok
+test_caretaker_cannot_run (test_pages.TestPipelinePage.test_caretaker_cannot_run) ... ok
+test_empty_state (test_pages.TestPipelinePage.test_empty_state) ... ok
+test_failed_run (test_pages.TestPipelinePage.test_failed_run) ... ok
+test_run_from_before_timing (test_pages.TestPipelinePage.test_run_from_before_timing) ... ok
+test_run_now (test_pages.TestPipelinePage.test_run_now) ... ok
 test_add_pond (test_pages.TestPonds.test_add_pond) ... ok
 test_blank_name_shows_error (test_pages.TestPonds.test_blank_name_shows_error) ... ok
 test_delete_asks_first_then_deletes (test_pages.TestPonds.test_delete_asks_first_then_deletes) ... ok
@@ -133,6 +158,8 @@ test_edit_pond (test_pages.TestPonds.test_edit_pond) ... ok
 test_list (test_pages.TestPonds.test_list) ... ok
 test_pond_with_readings_is_kept (test_pages.TestPonds.test_pond_with_readings_is_kept) ... ok
 test_add_reading_without_alert (test_pages.TestReadings.test_add_reading_without_alert) ... ok
+test_bad_date_filter_shows_error (test_pages.TestReadings.test_bad_date_filter_shows_error) ... ok
+test_date_filter (test_pages.TestReadings.test_date_filter) ... ok
 test_delete_reading (test_pages.TestReadings.test_delete_reading) ... ok
 test_duplicate_reading_is_409 (test_pages.TestReadings.test_duplicate_reading_is_409) ... ok
 test_edit_form_shows_saved_time (test_pages.TestReadings.test_edit_form_shows_saved_time) ... ok
@@ -140,8 +167,11 @@ test_edit_reading_replaces_alerts (test_pages.TestReadings.test_edit_reading_rep
 test_impossible_ph_shows_error (test_pages.TestReadings.test_impossible_ph_shows_error) ... ok
 test_list_and_filter (test_pages.TestReadings.test_list_and_filter) ... ok
 test_low_oxygen_raises_alert (test_pages.TestReadings.test_low_oxygen_raises_alert) ... ok
+test_marked_values_show_their_limit (test_pages.TestReadings.test_marked_values_show_their_limit) ... ok
+test_sort_and_pages (test_pages.TestReadings.test_sort_and_pages) ... ok
 test_text_instead_of_number (test_pages.TestReadings.test_text_instead_of_number) ... ok
 test_unknown_pond (test_pages.TestReadings.test_unknown_pond) ... ok
+test_unknown_sort_is_ignored (test_pages.TestReadings.test_unknown_sort_is_ignored) ... ok
 test_value_exactly_on_limit_is_normal (test_pages.TestReadings.test_value_exactly_on_limit_is_normal) ... ok
 test_bad_date (test_pages.TestReportPage.test_bad_date) ... ok
 test_caretaker_cannot_export (test_pages.TestReportPage.test_caretaker_cannot_export) ... ok
@@ -154,10 +184,7 @@ test_bad_rows_are_listed_with_reason (test_pages.TestUpload.test_bad_rows_are_li
 test_blank_rows_are_skipped (test_pages.TestUpload.test_blank_rows_are_skipped) ... ok
 test_empty_file (test_pages.TestUpload.test_empty_file) ... ok
 test_file_over_one_megabyte (test_pages.TestUpload.test_file_over_one_megabyte) ... ok
-test_file_that_is_not_text (test_pages.TestUpload.test_file_that_is_not_text) ... /usr/lib/python3.12/re/_parser.py:261: ResourceWarning: unclosed file <_io.FileIO name=7 mode='rb+' closefd=True>
-  def get(self):
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
+test_file_that_is_not_text (test_pages.TestUpload.test_file_that_is_not_text) ... ok
 test_good_file (test_pages.TestUpload.test_good_file) ... ok
 test_header_only_saves_nothing (test_pages.TestUpload.test_header_only_saves_nothing) ... ok
 test_missing_columns (test_pages.TestUpload.test_missing_columns) ... ok
@@ -173,7 +200,9 @@ test_operator_cannot_change_own_role (test_pages.TestUsers.test_operator_cannot_
 test_operator_cannot_delete_self (test_pages.TestUsers.test_operator_cannot_delete_self) ... ok
 test_password_is_not_sent_back (test_pages.TestUsers.test_password_is_not_sent_back) ... ok
 test_short_password (test_pages.TestUsers.test_short_password) ... ok
+test_every_limit_is_still_normal (test_process.TestProcess.test_every_limit_is_still_normal) ... ok
 test_high_ph (test_process.TestProcess.test_high_ph) ... ok
+test_just_outside_each_limit (test_process.TestProcess.test_just_outside_each_limit) ... ok
 test_low_oxygen (test_process.TestProcess.test_low_oxygen) ... ok
 test_missing_value (test_process.TestProcess.test_missing_value) ... ok
 test_normal_reading (test_process.TestProcess.test_normal_reading) ... ok
@@ -191,23 +220,36 @@ test_report_joins_alert_messages (test_report_cli.TestReports.test_report_joins_
 test_report_only_has_that_day (test_report_cli.TestReports.test_report_only_has_that_day) ... ok
 test_missing_file (test_run.TestRun.test_missing_file) ... ok
 test_no_readings (test_run.TestRun.test_no_readings) ... ok
+test_parent_stage_cannot_run (test_run.TestRun.test_parent_stage_cannot_run) ... ok
 test_sample_data (test_run.TestRun.test_sample_data) ... ok
+test_edited_limits_are_used (test_run_database.TestRunWithDatabase.test_edited_limits_are_used) ... ok
+test_second_run_adds_nothing_twice (test_run_database.TestRunWithDatabase.test_second_run_adds_nothing_twice) ... ok
+test_terminal_run_is_saved (test_run_database.TestRunWithDatabase.test_terminal_run_is_saved) ... ok
+test_unknown_pond_gets_a_reason (test_run_database.TestRunWithDatabase.test_unknown_pond_gets_a_reason) ... ok
 test_serve_counts_alerts (test_store_serve.TestStoreAndServe.test_serve_counts_alerts) ... ok
 test_serve_missing_folder (test_store_serve.TestStoreAndServe.test_serve_missing_folder) ... ok
 test_serve_no_readings (test_store_serve.TestStoreAndServe.test_serve_no_readings) ... ok
 test_store_no_readings (test_store_serve.TestStoreAndServe.test_store_no_readings) ... ok
 test_store_rejects_unprocessed_reading (test_store_serve.TestStoreAndServe.test_store_rejects_unprocessed_reading) ... ok
 test_store_saves_reading (test_store_serve.TestStoreAndServe.test_store_saves_reading) ... ok
+test_edge_of_every_range (test_validate.TestValidate.test_edge_of_every_range) ... ok
 test_good_reading (test_validate.TestValidate.test_good_reading) ... ok
 test_impossible_ph (test_validate.TestValidate.test_impossible_ph) ... ok
 test_missing_value (test_validate.TestValidate.test_missing_value) ... ok
+test_outside_every_range (test_validate.TestValidate.test_outside_every_range) ... ok
 test_ph_on_the_boundary (test_validate.TestValidate.test_ph_on_the_boundary) ... ok
+test_pond_number (test_validate.TestValidate.test_pond_number) ... ok
 test_stage_separates_bad_rows (test_validate.TestValidate.test_stage_separates_bad_rows) ... ok
+test_wrong_date (test_validate.TestValidate.test_wrong_date) ... ok
+test_answer_with_missing_data (test_weather.TestWeather.test_answer_with_missing_data) ... ok
+test_error_answers (test_weather.TestWeather.test_error_answers) ... ok
+test_failure_is_not_kept (test_weather.TestWeather.test_failure_is_not_kept) ... ok
+test_old_answer_is_replaced (test_weather.TestWeather.test_old_answer_is_replaced) ... ok
 test_second_call_uses_cache (test_weather.TestWeather.test_second_call_uses_cache) ... ok
 test_success (test_weather.TestWeather.test_success) ... ok
 test_timeout (test_weather.TestWeather.test_timeout) ... ok
 
 ----------------------------------------------------------------------
-Ran 205 tests in 5.153s
+Ran 247 tests in 24.023s
 
 OK
