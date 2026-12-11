@@ -454,4 +454,4 @@ The team chose the features and role permissions, and is responsible for reviewi
 |---|---|---|
 | Khurt Calicdan | [KhurtSC](https://github.com/KhurtSC) | Member 1: Pipeline and Alerts |
 | King Charles Arwin C. Volante | [codew-kicha](https://github.com/codew-kicha) | Member 2: Backend, Data and Deployment |
-| Aizz27 | [Aizz27](https://github.com/Aizz27) | Member 3: Pages, Reports and Documentation |
+| Mark Allen Medrano | [Aizz27](https://github.com/Aizz27) | Member 3: Pages, Reports and Documentation |
