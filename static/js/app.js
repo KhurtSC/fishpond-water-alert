@@ -520,6 +520,111 @@ for (const table of document.querySelectorAll("table.cards")) {
   table.querySelectorAll("td").forEach((cell) => cell.setAttribute("role", "cell"));
 }
 
+/* ---------- Reading form checks ---------- */
+
+// The limits are the min, max, step and data-warn-* of each box. The server
+// writes them from MEASURE_RULES in pipeline/validate.py, so no number is
+// repeated here. The server checks the hard limits again after sending.
+const readingForm = document.querySelector("form[data-reading-form]");
+if (readingForm) {
+  // Our messages under each box replace the browser's own bubbles.
+  readingForm.noValidate = true;
+  const measures = [...readingForm.querySelectorAll('input[type="number"]')];
+  const withUnit = (number, unit) => (unit ? `${number} ${unit}` : `${number}`);
+
+  // The reason the value cannot be saved, or "" when it can.
+  const problemOf = (input) => {
+    const name = input.dataset.label;
+    // Letters in a number box give an empty value with badInput set.
+    if (input.validity.badInput) return `${name} must be a number.`;
+    const text = input.value.trim();
+    // Empty is never read as 0.
+    if (text === "") return `${name} is required.`;
+    const value = Number(text);
+    if (!Number.isFinite(value)) return `${name} must be a number.`;
+    if (value < Number(input.min) || value > Number(input.max)) {
+      return `${name} must be from ${input.min} to ${withUnit(input.max, input.dataset.unit)}.`;
+    }
+    if (input.validity.stepMismatch) {
+      const decimals = (input.step.split(".")[1] || "").length;
+      return decimals
+        ? `${name} can have at most ${decimals} decimal${decimals === 1 ? "" : "s"}.`
+        : `${name} must be a whole number.`;
+    }
+    return "";
+  };
+
+  // A note for a value that is allowed but unusual, or "".
+  const warningOf = (input) => {
+    const { label, unit, warnBelow, warnAbove } = input.dataset;
+    const value = Number(input.value);
+    if (warnBelow !== "" && value < Number(warnBelow)) {
+      return `${label} ${withUnit(input.value, unit)} is unusually low (below ${withUnit(warnBelow, unit)}). Check it; it can still be saved.`;
+    }
+    if (warnAbove !== "" && value > Number(warnAbove)) {
+      return `${label} ${withUnit(input.value, unit)} is unusually high (above ${withUnit(warnAbove, unit)}). Check it; it can still be saved.`;
+    }
+    return "";
+  };
+
+  const setText = (box, text) => {
+    box.hidden = !text;
+    box.querySelector("span").textContent = text;
+  };
+
+  // Show the error and the warning of one box, and link them to it.
+  const show = (input, problem, warning) => {
+    const error = document.getElementById(`${input.id}-error`);
+    const note = document.getElementById(`${input.id}-warning`);
+    setText(error, problem);
+    setText(note, warning);
+    if (problem) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+    input.classList.toggle("is-unusual", Boolean(warning));
+    const ids = [`${input.id}-hint`];
+    if (problem) ids.push(error.id);
+    if (warning) ids.push(note.id);
+    input.setAttribute("aria-describedby", ids.join(" "));
+  };
+
+  const check = (input) => {
+    const problem = problemOf(input);
+    show(input, problem, problem ? "" : warningOf(input));
+    return problem;
+  };
+
+  for (const input of measures) {
+    // While typing, a new error waits until the box is left, but an error
+    // already shown goes away as soon as the value is right.
+    input.addEventListener("input", () => {
+      const problem = problemOf(input);
+      const shown = input.getAttribute("aria-invalid") === "true";
+      show(input, shown ? problem : "", problem ? "" : warningOf(input));
+    });
+    input.addEventListener("blur", () => check(input));
+    // Values from the server (editing, or a form sent back) get their warnings.
+    if (input.value !== "" && !input.hasAttribute("aria-invalid")) check(input);
+  }
+
+  readingForm.addEventListener("submit", (event) => {
+    // The pond and the date keep the browser's own check.
+    const other = [...readingForm.elements].find(
+      (element) => !measures.includes(element) && !element.checkValidity(),
+    );
+    const firstBad = measures.filter((input) => check(input))[0];
+    if (other) {
+      event.preventDefault();
+      other.reportValidity();
+    } else if (firstBad) {
+      event.preventDefault();
+      firstBad.focus();
+    }
+  });
+
+  // After the server sent the form back, start at the first box to fix.
+  readingForm.querySelector('[aria-invalid="true"]')?.focus();
+}
+
 /* ---------- Report and pipeline ---------- */
 
 document.querySelector("[data-print]")?.addEventListener("click", () => window.print());

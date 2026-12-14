@@ -40,7 +40,7 @@ from db import (
     save_readings,
     update_reading,
 )
-from display import MEASURE_INFO, alerts_by_measure, parse_alert
+from display import MEASURE_INFO, alerts_by_measure, format_value, parse_alert
 from models.alert import STATUSES
 from models.exceptions import (
     AppError,
@@ -55,7 +55,7 @@ from models.reading import Reading
 from models.user import hash_password, make_user
 from pipeline.acquire import REQUIRED_COLUMNS
 from pipeline.run import run_pipeline
-from pipeline.validate import POSSIBLE_RANGES
+from pipeline.validate import MEASURE_RULES, POSSIBLE_RANGES, unusual_values
 from reports import get_daily_report, parse_day, report_to_csv
 from services.weather import get_weather
 
@@ -297,6 +297,45 @@ def record_from_form(values):
     return reading.to_record(get_limits())
 
 
+def check_measures(values):
+    """Return {field: message} for every measure the form cannot accept.
+
+    The same limits as the browser checks (MEASURE_RULES), repeated here
+    because a form can be sent without the page or with JavaScript off.
+    An empty box is an error and is never read as 0.
+    """
+    errors = {}
+    for field, rule in MEASURE_RULES.items():
+        name, _, unit, _ = MEASURE_INFO[field]
+        text = str(values.get(field) or "").strip()
+        if not text:
+            errors[field] = f"{name} is required."
+            continue
+        try:
+            number = float(text)
+        except ValueError:
+            errors[field] = f"{name} must be a number."
+            continue
+        # "not a <= x <= b" also refuses nan, and inf is outside every range.
+        if not rule["min"] <= number <= rule["max"]:
+            unit_text = f" {unit}" if unit else ""
+            errors[field] = (
+                f"{name} must be from {rule['min']:g} to {rule['max']:g}{unit_text}."
+            )
+    return errors
+
+
+def warning_text(field, side, bound, value):
+    """The note shown after saving a value that is allowed but unusual."""
+    name, _, unit, _ = MEASURE_INFO[field]
+    unit_text = f" {unit}" if unit else ""
+    word = "below" if side == "low" else "above"
+    return (
+        f"Saved, but check: {name} {format_value(value, field)}{unit_text} is "
+        f"unusually {side} ({word} {bound:g}{unit_text})."
+    )
+
+
 def form_time(text):
     """Turn a stored time into the format a datetime-local input expects."""
     return text.replace(" ", "T")[:16]
@@ -409,7 +448,12 @@ def reading_form(reading_id=None):
 
     if request.method == "POST":
         values = request.form.to_dict()
+        errors = check_measures(values)
         try:
+            if errors:
+                raise ValidationError(
+                    "The reading was not saved. Fix the fields marked below."
+                )
             record = record_from_form(values)
             if editing:
                 try:
@@ -424,13 +468,19 @@ def reading_form(reading_id=None):
             return show(
                 "reading_form.html", error.status,
                 values=values, editing=editing, ponds=ponds, error=str(error),
+                errors=errors, rules=MEASURE_RULES,
             )
         flash("Reading saved.", "ok")
+        for field, side, bound in unusual_values(record):
+            flash(warning_text(field, side, bound, record[field]), "warning")
         for message in record["alerts"]:
             flash(f"Alert: {message}", "error")
         return redirect(url_for("pages.readings"))
 
-    return render_template("reading_form.html", values=values, editing=editing, ponds=ponds)
+    return render_template(
+        "reading_form.html", values=values, editing=editing, ponds=ponds,
+        errors={}, rules=MEASURE_RULES,
+    )
 
 
 @pages.route("/readings/<int:reading_id>/delete", methods=["GET", "POST"])

@@ -70,7 +70,7 @@
   <div class="page">
   <main id="main">
     {% for category, message in get_flashed_messages(with_categories=true) %}
-      <p class="flash {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ icon('alert' if category == 'error' else 'check') }}<span>{{ message|fix_ph }}</span></p>
+      <p class="flash {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ icon('check' if category == 'ok' else 'alert') }}<span>{{ message|fix_ph }}</span></p>
     {% endfor %}
     {% if error %}<p class="flash error" role="alert">{{ icon('alert') }}<span>{{ error|fix_ph }}</span></p>{% endif %}
     {% block content %}{% endblock %}
