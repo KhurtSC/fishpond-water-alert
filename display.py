@@ -20,8 +20,8 @@ CRITICAL_MEASURES = {"dissolved_oxygen"}
 
 # The text written by find_alerts() in pipeline/process.py.
 ALERT_PATTERN = re.compile(
-    r"(?P<side>Low|High) (?P<label>.+): (?P<value>[\d.]+)"
-    r" \((?P<word>minimum|maximum) (?P<limit>[\d.]+)\)"
+    r"(?P<side>Low|High) (?P<label>.+): (?P<value>-?[\d.]+)"
+    r" \((?P<word>minimum|maximum) (?P<limit>-?[\d.]+)\)"
 )
 
 
@@ -67,7 +67,8 @@ def parse_alert(message):
 
     value, limit = float(match["value"]), float(match["limit"])
     # The bar starts at 0 and leaves some room after the larger number.
-    end = max(value, limit) * 1.25 or 1
+    # A value below 0 (a temperature) is drawn at the start of the bar.
+    end = max(value, limit, 0) * 1.25 or 1
     return {
         **alert,
         "measure": measure,
@@ -77,8 +78,8 @@ def parse_alert(message):
         "limit": f"{match['word'][:3]} {format_value(limit, measure)}",
         "unit": MEASURE_INFO[measure][2],
         "short": MEASURE_INFO[measure][1],
-        "value_percent": round(value / end * 100, 1),
-        "limit_percent": round(limit / end * 100, 1),
+        "value_percent": max(round(value / end * 100, 1), 0),
+        "limit_percent": max(round(limit / end * 100, 1), 0),
     }
 
 

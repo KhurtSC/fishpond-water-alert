@@ -1,7 +1,13 @@
 import unittest
 
 from pipeline.exceptions import InvalidReadingError
-from pipeline.validate import POSSIBLE_RANGES, ValidateStage, validate_reading
+from pipeline.validate import (
+    MEASURE_RULES,
+    POSSIBLE_RANGES,
+    ValidateStage,
+    unusual_values,
+    validate_reading,
+)
 
 
 class TestValidate(unittest.TestCase):
@@ -61,6 +67,44 @@ class TestValidate(unittest.TestCase):
         bad = dict(self.reading, ph="abc")
         self.assertEqual(len(stage.run([self.reading, bad])), 1)
         self.assertEqual(len(stage.rejected), 1)
+
+    def test_ranges_come_from_the_rules(self):
+        for field, rule in MEASURE_RULES.items():
+            self.assertEqual(POSSIBLE_RANGES[field], (rule["min"], rule["max"]))
+
+    def test_new_limits(self):
+        refused = {"dissolved_oxygen": "20.1", "temperature": "-2.1", "salinity": "45.1"}
+        for field, text in refused.items():
+            with self.subTest(field=field), self.assertRaises(InvalidReadingError):
+                validate_reading(dict(self.reading, **{field: text}))
+        self.assertEqual(validate_reading(dict(self.reading, temperature="-2"))["temperature"], -2)
+
+    def test_negative_values_are_refused(self):
+        for field, text in {"ph": "-158", "dissolved_oxygen": "-98", "temperature": "-23", "salinity": "-44"}.items():
+            with self.subTest(field=field), self.assertRaises(InvalidReadingError):
+                validate_reading(dict(self.reading, **{field: text}))
+
+    def test_not_a_number_is_refused(self):
+        for text in ("nan", "inf", "-inf"):
+            with self.subTest(text=text), self.assertRaises(InvalidReadingError):
+                validate_reading(dict(self.reading, ph=text))
+
+
+class TestUnusualValues(unittest.TestCase):
+    def test_normal_values(self):
+        normal = {"ph": 7.2, "dissolved_oxygen": 8.5, "temperature": 18, "salinity": 35}
+        self.assertEqual(unusual_values(normal), [])
+
+    def test_unusual_values(self):
+        reading = {"ph": 3.5, "dissolved_oxygen": 16, "temperature": 36, "salinity": 44}
+        self.assertEqual(
+            unusual_values(reading),
+            [("ph", "low", 4), ("dissolved_oxygen", "high", 15), ("temperature", "high", 35)],
+        )
+
+    def test_bounds_are_not_unusual(self):
+        reading = {"ph": 4, "dissolved_oxygen": 15, "temperature": 35, "salinity": 0}
+        self.assertEqual(unusual_values(reading), [])
 
 
 if __name__ == "__main__":

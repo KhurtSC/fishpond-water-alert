@@ -1,25 +1,61 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}{{ 'Edit' if editing else 'Add' }} reading{% endblock %}
 {% block content %}
   <h1>{{ 'Edit' if editing else 'Add' }} reading</h1>
-  <form method="post" class="card narrow">
+  {#
+    The limits come from MEASURE_RULES in pipeline/validate.py, so they are
+    changed in one place. app.js checks them while typing and the server checks
+    them again. Each message is linked to its box with aria-describedby.
+  #}
+  <form method="post" class="card reading-form" data-reading-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <p><label for="pond_id">Pond</label>
-       <select id="pond_id" name="pond_id" required data-search>
-         {% for pond in ponds %}
-         <option value="{{ pond.id }}" {% if pond.id|string == values.get('pond_id')|string %}selected{% endif %}>{{ pond.name }}</option>
-         {% endfor %}
-       </select></p>
-    <p><label for="recorded_at">Date and time</label>
-       <input id="recorded_at" name="recorded_at" type="datetime-local" value="{{ values.get('recorded_at', '') }}" required></p>
-    <p><label for="ph">pH (0 to 14)</label>
-       <input id="ph" name="ph" type="number" step="any" inputmode="decimal" value="{{ values.get('ph', '') }}" required></p>
-    <p><label for="dissolved_oxygen">Dissolved oxygen (mg/L)</label>
-       <input id="dissolved_oxygen" name="dissolved_oxygen" type="number" step="any" inputmode="decimal" value="{{ values.get('dissolved_oxygen', '') }}" required></p>
-    <p><label for="temperature">Temperature (°C)</label>
-       <input id="temperature" name="temperature" type="number" step="any" inputmode="decimal" value="{{ values.get('temperature', '') }}" required></p>
-    <p><label for="salinity">Salinity (ppt)</label>
-       <input id="salinity" name="salinity" type="number" step="any" inputmode="decimal" value="{{ values.get('salinity', '') }}" required></p>
+
+    <fieldset>
+      <legend>Where and when</legend>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="pond_id">Pond</label>
+          <select id="pond_id" name="pond_id" required data-search>
+            {% for pond in ponds %}
+            <option value="{{ pond.id }}" {% if pond.id|string == values.get('pond_id')|string %}selected{% endif %}>{{ pond.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="recorded_at">Date and time</label>
+          <input id="recorded_at" name="recorded_at" type="datetime-local" value="{{ values.get('recorded_at', '') }}" required>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Water quality</legend>
+      <p class="form-note">All four values are required. A value outside the allowed range is refused. An unusual value is saved with a warning.</p>
+      <div class="form-grid measures">
+        {% for key, rule in rules.items() %}
+        {% set name, short, unit, decimals = MEASURE_INFO[key] %}
+        {% set unit_text = ' ' ~ unit if unit else '' %}
+        {% set message = errors.get(key) %}
+        {% set value = values.get(key) %}
+        <div class="form-field">
+          <label for="{{ key }}">{{ name }}{% if unit %} <span class="unit">({{ unit }})</span>{% endif %}</label>
+          <input id="{{ key }}" name="{{ key }}" type="number" inputmode="decimal"
+                 min="{{ '%g'|format(rule.min) }}" max="{{ '%g'|format(rule.max) }}" step="{{ '%g'|format(rule.step) }}"
+                 value="{{ '' if value is none else value }}" required
+                 aria-describedby="{{ key }}-hint{% if message %} {{ key }}-error{% endif %}"
+                 {% if message %}aria-invalid="true"{% endif %}
+                 data-label="{{ name }}" data-unit="{{ unit }}"
+                 data-warn-below="{{ '' if rule.warn_below is none else '%g'|format(rule.warn_below) }}"
+                 data-warn-above="{{ '' if rule.warn_above is none else '%g'|format(rule.warn_above) }}">
+          <span class="hint" id="{{ key }}-hint">Allowed {{ '%g'|format(rule.min) }} to {{ '%g'|format(rule.max) }}{{ unit_text }}</span>
+          <span class="field-error" id="{{ key }}-error"{% if not message %} hidden{% endif %}>{{ icon('alert') }}<span>{{ message or '' }}</span></span>
+          <span class="field-warning" id="{{ key }}-warning" hidden>{{ icon('alert') }}<span></span></span>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+
     <div class="button-row">
       <button type="submit">Save</button>
       <a class="button secondary" href="{{ url_for('pages.readings') }}">Cancel</a>

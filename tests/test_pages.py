@@ -146,6 +146,61 @@ class TestReadings(PageTestCase):
         self.assertIn(b"pH must be from 0 to 14", answer.data)
         self.assertEqual(len(fetch_all("SELECT id FROM readings")), 0)
 
+    def test_negative_values_are_refused(self):
+        bad = {"ph": "-158", "dissolved_oxygen": "-98", "temperature": "-23", "salinity": "-44"}
+        answer = self.send(self.caretaker, "/readings/new", {**GOOD, **bad})
+        self.assertEqual(answer.status_code, 400)
+        page = answer.get_data(as_text=True)
+        for message in ("pH must be from 0 to 14.", "Dissolved oxygen must be from 0 to 20 mg/L.",
+                        "Temperature must be from -2 to 40 °C.", "Salinity must be from 0 to 45 ppt."):
+            self.assertIn(message, page)
+        for field in bad:
+            self.assertIn(f'aria-describedby="{field}-hint {field}-error"', page)
+        self.assertEqual(page.count('aria-invalid="true"'), 4)
+        self.assertEqual(len(fetch_all("SELECT id FROM readings")), 0)
+
+    def test_one_bad_value_marks_only_its_field(self):
+        answer = self.send(self.caretaker, "/readings/new", {**GOOD, "salinity": "-44"})
+        page = answer.get_data(as_text=True)
+        self.assertEqual(page.count('aria-invalid="true"'), 1)
+        self.assertIn('value="7.5"', page)
+
+    def test_normal_values_are_saved(self):
+        normal = {"ph": "7.2", "dissolved_oxygen": "8.5", "temperature": "18", "salinity": "35"}
+        answer = self.send(self.caretaker, "/readings/new", {**GOOD, **normal}, follow_redirects=True)
+        self.assertEqual(answer.status_code, 200)
+        self.assertNotIn(b"unusually", answer.data)
+        self.assertEqual(len(fetch_all("SELECT id FROM readings")), 1)
+
+    def test_unusual_value_is_saved_with_a_warning(self):
+        answer = self.send(self.caretaker, "/readings/new", {**GOOD, "ph": "3.5"}, follow_redirects=True)
+        page = answer.get_data(as_text=True)
+        self.assertIn('class="flash warning"', page)
+        self.assertIn("pH 3.50 is unusually low (below 4)", page)
+        self.assertEqual(len(fetch_all("SELECT id FROM readings")), 1)
+
+    def test_empty_value_is_required_not_zero(self):
+        answer = self.send(self.caretaker, "/readings/new", {**GOOD, "dissolved_oxygen": " "})
+        self.assertEqual(answer.status_code, 400)
+        self.assertIn(b"Dissolved oxygen is required.", answer.data)
+        self.assertEqual(len(fetch_all("SELECT id FROM readings")), 0)
+
+    def test_form_has_the_limits(self):
+        page = self.caretaker.get("/readings/new").get_data(as_text=True)
+        self.assertIn('min="0" max="14" step="0.01"', page)
+        self.assertIn('min="0" max="20" step="0.1"', page)
+        self.assertIn('min="-2" max="40" step="0.1"', page)
+        self.assertIn('min="0" max="45" step="0.1"', page)
+        self.assertIn('data-warn-below="4"', page)
+        self.assertIn('data-warn-above="10"', page)
+        self.assertNotIn('aria-invalid', page)
+
+    def test_limits_follow_the_rules(self):
+        with patch.dict("pipeline.validate.MEASURE_RULES",
+                        salinity={"min": 0, "max": 350, "step": 0.1, "warn_below": None, "warn_above": None}):
+            page = self.caretaker.get("/readings/new").get_data(as_text=True)
+        self.assertIn('min="0" max="350" step="0.1"', page)
+
     def test_text_instead_of_number(self):
         answer = self.send(self.caretaker, "/readings/new", {**GOOD, "ph": "abc"})
         self.assertEqual(answer.status_code, 400)
