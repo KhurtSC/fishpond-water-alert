@@ -1,16 +1,17 @@
 {% extends "base.html" %}
-{% from "_ui.html" import alert_bar, icon, pond_select, time %}
+{% from "_ui.html" import icon, pond_select, time %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+  {# Only for the look of the status card: how many ponds are in each state. #}
+  {% set total = ponds|length %}
+  {% set n_critical = ponds|selectattr('critical')|list|length %}
+  {% set n_warning = in_alarm - n_critical %}
+  {% set state = 'danger' if critical_count else 'warning' if in_alarm else 'success' if last_reading else 'neutral' %}
+
   <div class="page-head">
     <div>
       <h1>Dashboard</h1>
-      <p class="lead">
-        {%- if not ponds %}Add a pond to get started.
-        {%- elif in_alarm %}{{ in_alarm }} of {{ ponds|length }} ponds need attention.
-        {%- elif last_reading %}All ponds with readings are within their limits.
-        {%- else %}No readings yet.{% endif -%}
-      </p>
+      <p class="lead">{% if last_reading %}Last reading {{ last_reading|ago }} · {{ time(last_reading) }}{% else %}Water quality of your ponds{% endif %}</p>
     </div>
     <section class="weather" aria-label="Weather today">
       {% if weather.ok %}
@@ -23,26 +24,68 @@
     </section>
   </div>
 
+  <section class="hero is-{{ state }}" aria-labelledby="hero-h">
+    <div class="hero-text">
+      <p class="eyebrow">Water quality</p>
+      <h2 id="hero-h">
+        {%- if not ponds %}No ponds yet
+        {%- elif critical_count %}Needs attention
+        {%- elif in_alarm %}Check soon
+        {%- elif last_reading %}All clear
+        {%- else %}Waiting for readings{% endif -%}
+      </h2>
+      <p class="lead">
+        {%- if not ponds %}Add a pond to get started.
+        {%- elif in_alarm %}{{ in_alarm }} of {{ ponds|length }} ponds need attention.
+        {%- elif last_reading %}All ponds with readings are within their limits.
+        {%- else %}No readings yet.{% endif -%}
+        {% if open_count %} {{ open_count }} open alert{{ 's' if open_count != 1 }}, {{ critical_count }} critical.{% endif %}
+      </p>
+      {% if total %}
+      {# Decoration: the sentence above says the same. #}
+      <div class="hero-meter" aria-hidden="true">
+        {% if ponds_ok %}<span class="m-ok" style="flex-grow: {{ ponds_ok }}"></span>{% endif %}
+        {% if n_warning %}<span class="m-warning" style="flex-grow: {{ n_warning }}"></span>{% endif %}
+        {% if n_critical %}<span class="m-danger" style="flex-grow: {{ n_critical }}"></span>{% endif %}
+        {% if ponds_unread %}<span class="m-none" style="flex-grow: {{ ponds_unread }}"></span>{% endif %}
+      </div>
+      <ul class="hero-legend" aria-hidden="true">
+        <li><i class="m-ok"></i>{{ ponds_ok }} OK</li>
+        <li><i class="m-warning"></i>{{ n_warning }} warning</li>
+        <li><i class="m-danger"></i>{{ n_critical }} critical</li>
+      </ul>
+      {% endif %}
+    </div>
+    <div class="hero-actions">
+      {% if open_count %}<a class="button light" href="{{ url_for('pages.alerts') }}">{{ icon('bell') }}See open alerts</a>{% endif %}
+      <a class="button ghost" href="{{ url_for('pages.reading_form') }}">{{ icon('plus') }}Add reading</a>
+    </div>
+  </section>
+
   <ul class="stats">
     <li class="stat-lead {{ 'has-critical' if critical_count }}"><a href="{{ url_for('pages.alerts') }}" aria-label="Open alerts: {{ open_count }}, {{ critical_count }} critical">
       <span class="stat-label">Open alerts</span>
       <span class="stat-value">{{ open_count }}</span>
-      <span class="stat-note {{ 'is-danger' if critical_count }}">{% if critical_count %}{{ icon('critical') }}{% endif %}{{ critical_count }} critical</span>
+      <span class="meter" aria-hidden="true"><span class="{{ 'm-danger' if critical_count else 'm-ok' }}" style="width: {{ ((critical_count / open_count * 100) if open_count else 100)|round(0) }}%"></span></span>
+      <span class="stat-note {{ 'is-danger' if critical_count else 'is-success' }}">{% if critical_count %}{{ icon('critical') }}{% endif %}{{ critical_count }} critical</span>
     </a></li>
     <li class="stat-lead"><a href="{{ url_for('pages.readings') }}">
       <span class="stat-label">Last reading</span>
       <span class="stat-value">{{ last_reading|ago if last_reading else 'None' }}</span>
-      <span class="stat-note">{% if last_reading %}{{ time(last_reading) }}{% else %}no readings yet{% endif %}</span>
+      <span class="meter" aria-hidden="true"><span class="m-accent" style="width: 100%"></span></span>
+      <span class="stat-note is-neutral">{% if last_reading %}{{ time(last_reading) }}{% else %}no readings yet{% endif %}</span>
     </a></li>
     <li><a href="{{ url_for('pages.ponds') }}">
       <span class="stat-label">Ponds in alarm</span>
       <span class="stat-value">{{ in_alarm }}</span>
-      <span class="stat-note {{ 'is-warning' if in_alarm }}">{% if in_alarm %}{{ icon('alert') }}{% endif %}of {{ ponds|length }} ponds</span>
+      <span class="meter" aria-hidden="true"><span class="m-warning" style="width: {{ ((in_alarm / total * 100) if total else 0)|round(0) }}%"></span></span>
+      <span class="stat-note {{ 'is-warning' if in_alarm else 'is-success' }}">{% if in_alarm %}{{ icon('alert') }}{% endif %}of {{ ponds|length }} ponds</span>
     </a></li>
     <li><a href="{{ url_for('pages.ponds') }}">
       <span class="stat-label">Ponds OK</span>
       <span class="stat-value">{{ ponds_ok }}</span>
-      <span class="stat-note {{ 'is-success' if ponds_ok }}">{% if ponds_ok %}{{ icon('check') }}{% endif %}{% if ponds_unread %}{{ ponds_unread }} without readings{% else %}without open alerts{% endif %}</span>
+      <span class="meter" aria-hidden="true"><span class="m-ok" style="width: {{ ((ponds_ok / total * 100) if total else 0)|round(0) }}%"></span></span>
+      <span class="stat-note {{ 'is-success' if ponds_ok else 'is-neutral' }}">{% if ponds_ok %}{{ icon('check') }}{% endif %}{% if ponds_unread %}{{ ponds_unread }} without readings{% else %}without open alerts{% endif %}</span>
     </a></li>
   </ul>
 
@@ -55,12 +98,13 @@
       </div>
       {% for location, members in ponds|groupby('location') %}
       <div class="farm">
-        <h3>{{ location }}</h3>
+        <h3>{{ location }} <span class="muted small">{{ members|length }} pond{{ 's' if members|length != 1 }}</span></h3>
         <ul>
           {% for pond in members %}
           <li><a class="pond-tile {{ 'is-danger' if pond.critical else 'is-warning' if pond.open_alerts else 'is-success' if pond.recorded_at else 'is-neutral' }}"
                  href="{{ url_for('home', pond=pond.id) }}#trends-h" data-pond="{{ pond.id }}" {% if pond.id == pond_id %}aria-current="true"{% endif %}>
             <strong>{{ pond.name }}</strong>
+            <span class="pond-fish muted">{{ pond.fish_species }}</span>
             <span class="pond-state">
               {%- if pond.worst %}{{ icon('critical' if pond.critical else 'alert') }}{% if pond.worst.measure %}{{ pond.worst.short }} {{ pond.worst.value }}{% else %}{{ pond.open_alerts }} open{% endif %}
               {%- elif pond.recorded_at %}{{ icon('check') }}OK
@@ -82,15 +126,12 @@
       <ul class="feed">
         {% for alert in alerts %}
         <li class="{{ 'is-danger' if alert.critical else 'is-warning' }}">
-          {{ icon('critical' if alert.critical else 'alert') }}<span class="sr">{{ 'Critical' if alert.critical else 'Warning' }}:</span>
-          <div>
-            <strong>{{ alert.title or alert.text }}</strong>
-            <span class="muted small">{{ alert.pond }}, {{ time(alert.recorded_at) }}</span>
+          <div class="feed-top">
+            <span class="badge {{ 'danger' if alert.critical else 'warning' }}">{{ 'Critical' if alert.critical else 'Warning' }}</span>
+            <span class="muted small">{{ time(alert.recorded_at) }}</span>
           </div>
-          {% if alert.measure %}
-          <div class="feed-value"><strong>{{ alert.value }}</strong><span class="muted small">{{ alert.limit }} {{ alert.unit }}</span></div>
-          {{ alert_bar(alert) }}
-          {% endif %}
+          <strong class="feed-title">{{ alert.title or alert.text }}{% if alert.measure %} <span class="feed-value">{{ alert.value }}{% if alert.unit %} {{ alert.unit }}{% endif %}</span>{% endif %}</strong>
+          <span class="muted small">{{ alert.pond }}{% if alert.measure %} · {{ alert.limit }} {{ alert.unit }}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
