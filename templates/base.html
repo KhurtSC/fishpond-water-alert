@@ -1,17 +1,20 @@
 {% from "_ui.html" import icon %}
-{% macro nav_link(endpoint, label) %}
+{% macro nav_link(endpoint, label, icon_name) %}
 {% set url = url_for(endpoint) %}
 {# /ponds/3/edit also belongs to Ponds. Every address starts with /, so the dashboard must match exactly. #}
 {% set active = request.path == url or (url != '/' and request.path.startswith(url ~ '/')) %}
-<li><a href="{{ url }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a></li>
+<li><a href="{{ url }}" {% if active %}aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a></li>
 {% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c3b3d">
   <title>{% block title %}Home{% endblock %} · Fish Pond Water Alert</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/space-grotesk-latin-600-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {# Set before the page is drawn, so the phone menu does not flash open. #}
   <script>document.documentElement.classList.add('js')</script>
@@ -20,36 +23,51 @@
 <body {% if not user %}class="signed-out"{% endif %}>
   <a class="skip" href="#main">Skip to content</a>
   {% if user %}
+  {# On a computer this is a bar on top of the page, with the pages as icon
+     buttons (the name shows on hover). On a phone it is a slim top bar,
+     and the menu opens from "More" in the tab bar at the bottom. #}
   <header class="site-header">
   <div class="site-header-inner">
     <a class="brand" href="{{ url_for('home') }}">
-      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="28" height="28">Fish Pond Water Alert
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="32" height="32"><span>Fish Pond<br class="brand-break"> Water Alert</span>
     </a>
-    <button type="button" class="secondary menu-button" aria-expanded="false" aria-controls="site-menu">{{ icon('menu') }}Menu</button>
+    <a class="bell" href="{{ url_for('pages.alerts') }}" aria-label="Alerts">{{ icon('bell') }}</a>
     <div id="site-menu" class="site-menu">
       <nav class="site-nav" aria-label="Main">
         <ul>
-          {{ nav_link('home', 'Dashboard') }}
-          {{ nav_link('pages.alerts', 'Alerts') }}
-          {{ nav_link('pages.readings', 'Readings') }}
-          {{ nav_link('pages.ponds', 'Ponds') }}
-          {{ nav_link('pages.limits', 'Limits') }}
+          {{ nav_link('home', 'Dashboard', 'home') }}
+          {{ nav_link('pages.alerts', 'Alerts', 'bell') }}
+          {{ nav_link('pages.readings', 'Readings', 'readings') }}
+          {{ nav_link('pages.ponds', 'Ponds', 'waves') }}
+          {{ nav_link('pages.limits', 'Limits', 'limits') }}
           {% if user.can_manage_users() %}
-          {{ nav_link('pages.users', 'Users') }}
-          {{ nav_link('pages.report', 'Report') }}
-          {{ nav_link('pages.pipeline_page', 'Pipeline') }}
+          {{ nav_link('pages.users', 'Users', 'users') }}
+          {{ nav_link('pages.report', 'Report', 'report') }}
+          {{ nav_link('pages.pipeline_page', 'Pipeline', 'pipeline') }}
           {% endif %}
         </ul>
       </nav>
       <form class="logout" method="post" action="{{ url_for('auth.logout') }}">
-        <span class="who"><strong>{{ user.full_name }}</strong><span class="muted">{{ user.role|capitalize }}</span></span>
+        <span class="who"><span class="muted">Signed in as</span><strong>{{ user.full_name }}</strong><span class="muted">{{ user.role|capitalize }}</span></span>
         <button type="submit" class="quiet">{{ icon('logout') }}Log out</button>
       </form>
     </div>
   </div>
   </header>
+
+  {# Phones only: the four most used pages and a button for the full menu.
+     The main menu already carries aria-current, so this bar only uses a class. #}
+  {% set path = request.path %}
+  <nav class="tabbar" aria-label="Shortcuts">
+    <a href="{{ url_for('home') }}" {% if path == url_for('home') %}class="current"{% endif %}>{{ icon('home') }}<span>Home</span></a>
+    <a href="{{ url_for('pages.alerts') }}" {% if path.startswith(url_for('pages.alerts')) %}class="current"{% endif %}>{{ icon('bell') }}<span>Alerts</span></a>
+    <a href="{{ url_for('pages.readings') }}" {% if path.startswith(url_for('pages.readings')) %}class="current"{% endif %}>{{ icon('readings') }}<span>Readings</span></a>
+    <a href="{{ url_for('pages.ponds') }}" {% if path.startswith(url_for('pages.ponds')) %}class="current"{% endif %}>{{ icon('waves') }}<span>Ponds</span></a>
+    <button type="button" class="menu-button" aria-expanded="false" aria-controls="site-menu">{{ icon('more') }}<span>More</span></button>
+  </nav>
   {% endif %}
 
+  <div class="page">
   <main id="main">
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="flash {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ icon('alert' if category == 'error' else 'check') }}<span>{{ message|fix_ph }}</span></p>
@@ -59,6 +77,7 @@
   </main>
 
   {% if user %}<footer>Fish Pond Water Quality Log and Alert System · <a href="{{ url_for('pages.architecture') }}">Architecture</a></footer>{% endif %}
+  </div>
 
   {% if user %}
   {# app.js opens this for every data-confirm. Without JavaScript the delete

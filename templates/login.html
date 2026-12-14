@@ -3,8 +3,14 @@
 {% block title %}Log in{% endblock %}
 {% block content %}
   <div class="login">
-    <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="48" height="48">
-    <h1>Fish Pond Water Alert</h1>
+    <div class="login-brand">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="48" height="48">
+      <div>
+        <p class="eyebrow">Water quality</p>
+        <h1>Fish Pond Water Alert</h1>
+      </div>
+      <p class="login-tag">Log pond water readings and see at a glance which ponds need attention.</p>
+    </div>
     <form method="post" action="{{ url_for('auth.login') }}" class="card">
       <p>
         <label for="username">Username</label>
