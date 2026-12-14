@@ -50,6 +50,13 @@ class TestWeather(unittest.TestCase):
                 self.assertEqual(weather.get_weather(), weather.UNAVAILABLE)
 
     @patch("services.weather.requests.get")
+    def test_failure_reason_is_logged(self, fake_get):
+        fake_get.side_effect = requests.Timeout("too slow")
+        with self.assertLogs("services.weather", level="WARNING") as logs:
+            weather.get_weather()
+        self.assertIn("too slow", logs.output[0])
+
+    @patch("services.weather.requests.get")
     def test_failure_is_not_kept(self, fake_get):
         fake_get.side_effect = requests.Timeout
         weather.get_weather()

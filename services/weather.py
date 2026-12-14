@@ -1,3 +1,4 @@
+import logging
 import time
 from datetime import date
 
@@ -7,6 +8,7 @@ URL = "https://api.open-meteo.com/v1/forecast"
 CACHE_SECONDS = 30 * 60
 UNAVAILABLE = {"ok": False, "message": "Weather is unavailable right now."}
 _cache = {}
+log = logging.getLogger(__name__)
 
 
 def get_weather(latitude=14.60, longitude=120.98, name="Manila"):
@@ -43,7 +45,10 @@ def get_weather(latitude=14.60, longitude=120.98, name="Manila"):
         KeyError,
         TypeError,
         ValueError,
-    ):
+    ) as error:
+        # Users only see the friendly message; the reason goes to the server
+        # log, for example "429 Client Error: Too Many Requests".
+        log.warning("Open-Meteo failed: %s", error)
         return UNAVAILABLE
 
     _cache[place] = (time.time(), weather)
