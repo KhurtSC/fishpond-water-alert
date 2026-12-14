@@ -22,6 +22,99 @@ if (menuButton) {
   });
 }
 
+/* ---------- Pond search ---------- */
+
+// Type part of a name instead of scrolling a long list. The real <select>
+// stays in the form, hidden, so the form sends the same value as before and
+// the page without JavaScript still has the plain list.
+for (const select of document.querySelectorAll("select[data-search]")) {
+  const id = select.id;
+  const box = document.createElement("div");
+  box.className = "combo";
+  box.innerHTML =
+    `<input id="${id}" type="text" role="combobox" autocomplete="off" spellcheck="false"` +
+    ` placeholder="Type a pond name" aria-autocomplete="list" aria-expanded="false"` +
+    ` aria-controls="${id}-options"><ul id="${id}-options" role="listbox" hidden></ul>`;
+  select.id = `${id}-list`;
+  select.dataset.focus = id; // the label and a restored focus go to the search box
+  select.hidden = true;
+  select.after(box);
+  const input = box.querySelector("input");
+  const list = box.querySelector("ul");
+  const options = [...select.options];
+  let shown = [];
+  let active = -1;
+
+  const showChosen = () => { input.value = select.selectedOptions[0]?.text ?? ""; };
+  const mark = (index) => {
+    active = index;
+    shown.forEach((item, i) => item.setAttribute("aria-selected", i === index));
+    if (index < 0) return input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-activedescendant", shown[index].id);
+    shown[index].scrollIntoView({ block: "nearest" });
+  };
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    mark(-1);
+  };
+  const open = (words) => {
+    const query = words.trim().toLowerCase();
+    shown = options
+      .filter((option) => option.text.toLowerCase().includes(query))
+      .map((option, i) => {
+        const item = document.createElement("li");
+        item.id = `${id}-option-${i}`;
+        item.setAttribute("role", "option");
+        item.dataset.value = option.value;
+        item.textContent = option.text;
+        return item;
+      });
+    if (shown.length) list.replaceChildren(...shown);
+    else list.innerHTML = `<li class="combo-empty">No pond matches “${words.trim().replace(/[<&]/g, "")}”</li>`;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    mark(query && shown.length ? 0 : -1);
+  };
+  const choose = (item) => {
+    const changed = select.value !== item.dataset.value;
+    select.value = item.dataset.value;
+    showChosen();
+    close();
+    if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  showChosen();
+  input.addEventListener("focus", () => input.select()); // typing replaces the name
+  input.addEventListener("click", () => { if (list.hidden) open(""); });
+  input.addEventListener("input", () => open(input.value));
+  // Typing is not a choice yet: only a picked pond changes the form.
+  input.addEventListener("change", (event) => event.stopPropagation());
+  input.addEventListener("blur", () => { close(); showChosen(); });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) return open("");
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      if (shown.length) mark(Math.min(Math.max(active + step, 0), shown.length - 1));
+    } else if (event.key === "Enter" && !list.hidden) {
+      event.preventDefault(); // never send the form with half a name
+      if (active >= 0) choose(shown[active]);
+    } else if (event.key === "Escape" && !list.hidden) {
+      event.stopPropagation();
+      close();
+      showChosen();
+    }
+  });
+  list.addEventListener("mousedown", (event) => event.preventDefault()); // keep the focus
+  list.addEventListener("click", (event) => {
+    const item = event.target.closest("[role=option]");
+    if (item) choose(item);
+  });
+  // A pond chosen elsewhere, like a tile on the dashboard, shows here too.
+  select.addEventListener("change", showChosen);
+}
+
 /* ---------- Filters that apply when they change ---------- */
 
 for (const form of document.querySelectorAll("form[data-autosubmit]")) {
@@ -29,7 +122,7 @@ for (const form of document.querySelectorAll("form[data-autosubmit]")) {
     if (event.target.classList.contains("date-native")) return;
     if (!form.reportValidity()) return;
     // The page reloads, so remember where the keyboard focus was.
-    sessionStorage.setItem("focus", event.target.id);
+    sessionStorage.setItem("focus", event.target.dataset.focus ?? event.target.id);
     form.requestSubmit();
   });
   // Leave empty filters out of the address.
@@ -259,7 +352,8 @@ function drawChart(figure, data) {
 const chartForm = document.querySelector("form[data-charts]");
 if (chartForm) {
   const figures = [...document.querySelectorAll("[data-measure]")];
-  const select = chartForm.elements.pond;
+  // By name: the pond search box has the id "pond", so elements.pond would find both.
+  const select = chartForm.querySelector('select[name="pond"]');
   let data = null;
 
   const draw = () => {
@@ -309,7 +403,7 @@ if (chartForm) {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return; // a new tab
       event.preventDefault();
       select.value = tile.dataset.pond;
-      choose();
+      select.dispatchEvent(new Event("change")); // runs choose() and updates the search box
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       document.getElementById("trends-h").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
     });

@@ -5,7 +5,7 @@
   <form method="post" class="card narrow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <p><label for="pond_id">Pond</label>
-       <select id="pond_id" name="pond_id" required>
+       <select id="pond_id" name="pond_id" required data-search>
          {% for pond in ponds %}
          <option value="{{ pond.id }}" {% if pond.id|string == values.get('pond_id')|string %}selected{% endif %}>{{ pond.name }}</option>
          {% endfor %}

@@ -113,7 +113,6 @@
   --gutter: var(--space-3);
   --header-height: 60px;
   --tabbar-height: 68px;
-  --sidebar: 248px;
 }
 
 /* ---------- 2. Base ---------- */
@@ -485,6 +484,7 @@ td.actions, th.actions { width: 1%; text-align: right; }
 .actions a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 10px; font-size: var(--size-s); font-weight: 600; text-decoration: none; color: var(--text-muted); border-radius: 10px; }
 .actions a:hover { color: var(--heading); background: var(--surface-3); }
 .actions .delete:hover { color: var(--danger); background: var(--danger-soft); }
+.actions > .muted { padding: 0 10px; font-size: var(--size-s); } /* "Your account" in place of Delete */
 
 /* A value outside its limit. The limit shows on hover and keyboard focus. */
 .outside { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); margin-right: -8px; padding: 3px 10px; font-weight: 600; color: var(--state); background: var(--soft); border: 0; border-radius: var(--radius-pill); }
@@ -500,7 +500,7 @@ td.actions, th.actions { width: 1%; text-align: right; }
   table.cards td[data-label]::before { content: attr(data-label); font-family: var(--font); font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
   table.cards td.card-title { grid-column: 1 / -1; padding-left: 0; font-size: 1.125rem; }
   table.cards td.card-title::before { display: none; }
-  table.cards td.actions { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; width: auto; margin: 4px -8px 0; padding-top: 6px; border-top: 1px solid var(--border); }
+  table.cards td.actions { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-end; width: auto; margin: 4px -8px 0; padding-top: 6px; border-top: 1px solid var(--border); }
   table.cards td.wrap { grid-column: 1 / -1; min-width: 0; }
   table.cards td[colspan] { grid-column: 1 / -1; }
   table.cards td .outside { align-self: flex-start; margin: 2px 0 0; }
@@ -531,6 +531,16 @@ input::file-selector-button { height: 34px; margin-right: 12px; padding: 0 14px;
 .date-field { position: relative; display: flex; gap: var(--space-1); }
 .date-field .date-native { position: absolute; inset: auto 0 0 auto; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .date-field .icon-button { width: 48px; min-height: 48px; }
+
+/* Pond search (app.js): a text box with the matching ponds in a list below it */
+.combo { position: relative; }
+.combo input { padding-left: 42px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23566968' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") no-repeat 14px center; }
+.combo ul { position: absolute; inset: calc(100% + 4px) 0 auto; z-index: 15; min-width: 100%; max-height: 16rem; margin: 0; padding: 6px; overflow-y: auto; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); box-shadow: 0 12px 32px rgb(13 43 44 / 18%); }
+.combo li { padding: 10px 12px; white-space: nowrap; border-radius: 8px; cursor: pointer; }
+.combo li:hover { background: var(--surface-2); }
+.combo li[aria-selected="true"] { color: var(--heading); background: var(--accent-tint); }
+.combo .combo-empty { color: var(--text-muted); cursor: default; }
+.combo .combo-empty:hover { background: none; }
 
 /* ---------- 10. Messages ---------- */
 
@@ -577,38 +587,42 @@ html:not(.js) .needs-js { display: none; }
   .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stages { grid-template-columns: repeat(3, 1fr); }
   .filters .field, .toolbar .field { flex: 0 1 auto; }
-  .field select { min-width: 12rem; }
+  .field select, .field .combo input { min-width: 12rem; }
   .date-field input[type="text"] { width: 9rem; }
   .toolbar { justify-content: space-between; }
 }
 
-/* Computers: the dark side bar from the mock-up, and no tab bar */
+/* Computers: no side bar and no tab bar. One bar on top of the page holds the
+   brand, the pages as round icon buttons and Log out. */
 @media screen and (min-width: 64rem) {
-  :root { --header-height: 0px; }
-  html { scroll-padding-top: var(--space-3); }
+  :root { --header-height: 76px; }
   .tabbar, .bell { display: none; }
-  body:not(.signed-out) .page { padding: 0 0 0 var(--sidebar); }
+  body:not(.signed-out) .page { padding-bottom: 0; }
 
-  .site-header { position: fixed; inset: 0 auto 0 0; width: var(--sidebar); background: var(--ink); }
-  .site-header-inner { flex-direction: column; align-items: stretch; height: 100%; padding: 20px 14px; }
-  .brand { gap: 12px; padding: 0 6px; font-size: 1.0625rem; color: var(--on-ink); background: none; box-shadow: none; }
-  .brand:hover { color: var(--on-ink); }
-  .brand img { width: 40px; height: 40px; border-radius: 11px; }
-  .brand-break { display: inline; }
+  .site-header-inner { gap: var(--space-3); max-width: calc(var(--content) + 2 * var(--gutter)); margin: 0 auto; }
   .site-menu, .js .site-menu:not(.open), .js .site-menu.open, html:not(.js) .site-menu {
-    position: static; display: flex; flex: 1; flex-direction: column; max-height: none; margin-top: var(--space-5); padding: 0; overflow: visible;
-    color: var(--on-ink); background: none; border-radius: 0; box-shadow: none;
+    position: static; display: flex; flex: 1; align-items: center; gap: var(--space-3); max-height: none; margin: 0; padding: 0; overflow: visible;
+    color: inherit; background: none; border-radius: 0; box-shadow: none;
   }
-  .site-nav { flex: 1; }
-  .site-nav ul { grid-template-columns: 1fr; gap: 4px; }
-  html:not(.js) .site-nav a { color: var(--on-ink-muted); }
-  .logout { flex-wrap: wrap; margin: 0; padding: var(--space-3); background: var(--ink-soft); border: 0; border-radius: 16px; }
-  .who .muted:first-child { display: block; }
-  html:not(.js) .who, html:not(.js) .logout .quiet { color: var(--on-ink); }
-  .logout .quiet { width: 100%; justify-content: flex-start; min-height: 36px; margin-top: 4px; padding: 0; }
-  .logout .quiet:is(:hover, :active) { background: none; text-decoration: underline; }
+  html:not(.js) .site-header-inner { flex-wrap: nowrap; padding-bottom: 0; }
+  .site-nav { display: flex; flex: 1; justify-content: center; }
+  .site-nav ul { display: flex; gap: 4px; padding: 5px; background: var(--surface); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+  .site-nav a, html:not(.js) .site-nav a { position: relative; justify-content: center; width: 44px; min-height: 44px; padding: 0; color: var(--text-muted); border-radius: 50%; }
+  .site-nav a:hover { color: var(--heading); background: var(--surface-3); }
+  .site-nav a[aria-current], html:not(.js) .site-nav a[aria-current] { color: var(--on-ink); background: var(--ink); }
+  /* The page name: read out always, shown as a small label on hover and keyboard focus. */
+  .site-nav a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .site-nav a:is(:hover, :focus-visible) span {
+    top: calc(100% + 8px); left: 50%; z-index: 5; width: auto; height: auto; padding: 4px 10px; overflow: visible; clip-path: none;
+    font-size: var(--size-s); font-weight: 600; color: var(--on-ink); background: var(--ink); border-radius: 8px; transform: translateX(-50%); pointer-events: none;
+  }
+  .logout { flex-wrap: nowrap; margin: 0; padding: 4px 4px 4px 18px; background: var(--surface); border: 0; border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+  .who, html:not(.js) .who { color: var(--heading); }
+  .who .muted { color: var(--text-muted); }
+  .logout .quiet, html:not(.js) .logout .quiet { min-height: 40px; color: var(--link); border-radius: var(--radius-pill); }
+  .logout .quiet:is(:hover, :active) { color: var(--accent-active); background: var(--accent-tint); }
 
-  main { padding-top: var(--space-5); }
+  main { padding-top: var(--space-4); }
   .page-head h1 { font-size: 2.25rem; }
   .hero { flex-wrap: nowrap; padding: var(--space-5) 40px; }
   .hero h2 { font-size: 2.5rem; }
@@ -624,7 +638,7 @@ html:not(.js) .needs-js { display: none; }
 
   /* The column names stay in view while the page scrolls. */
   .table-wrap { overflow: visible; }
-  thead th { position: sticky; top: 0; z-index: 2; }
+  thead th { position: sticky; top: var(--header-height); z-index: 2; }
   thead th:first-child { border-top-left-radius: var(--radius-m); }
   thead th:last-child { border-top-right-radius: var(--radius-m); }
   tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-m); }

@@ -102,7 +102,7 @@
 {% macro pond_select(ponds, pond_id, all=true) -%}
 <div class="field">
   <label for="pond">Pond</label>
-  <select id="pond" name="pond">
+  <select id="pond" name="pond" data-search>
     {% if all %}<option value="">All ponds</option>{% endif %}
     {% for pond in ponds %}
     <option value="{{ pond.id }}" {% if pond.id == pond_id %}selected{% endif %}>{{ pond.name }}</option>
