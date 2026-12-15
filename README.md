@@ -395,7 +395,7 @@ Passwords are stored as salted scrypt hashes, never as plain text.
 python -m unittest discover -s tests -v
 ```
 
-All 248 tests pass. They cover the pipeline stages, models, exceptions, database, API, pages, report and a mocked weather call. They use a temporary database, so the real one is never changed.
+All 262 tests pass. They cover the pipeline stages, models, exceptions, database, API, pages, report and a mocked weather call. They use a temporary database, so the real one is never changed.
 
 ![The end of the test output: 248 tests, OK](docs/screenshots/test-results.png)
 
