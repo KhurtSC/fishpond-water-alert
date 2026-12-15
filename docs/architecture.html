@@ -195,7 +195,7 @@
     <li class="stage"><h3>Ask for the page</h3><p class="muted small">The browser opens <code>/</code> with its session cookie.</p></li>
     <li class="stage"><h3>Read the database</h3><p class="muted small"><code>dashboard()</code> loads the ponds, their latest readings and the open alerts.</p></li>
     <li class="stage"><h3>Get the weather</h3><p class="muted small"><code>get_weather()</code> uses a saved answer if it is younger than 30 minutes. Otherwise it asks Open-Meteo.</p></li>
-    <li class="stage"><h3>Handle a failure</h3><p class="muted small">If Open-Meteo does not answer correctly, the text is "Weather is unavailable right now."</p></li>
+    <li class="stage"><h3>Handle a failure</h3><p class="muted small">If Open-Meteo does not answer correctly, the last good answer from the past 6 hours is shown, or else "Weather is unavailable right now."</p></li>
     <li class="stage"><h3>Send the page</h3><p class="muted small">Flask fills in <code>home.html</code> and returns it.</p></li>
     <li class="stage"><h3>Draw the charts</h3><p class="muted small"><code>app.js</code> asks for <code>/charts/1.json</code> and draws the four trends.</p></li>
   </ol>

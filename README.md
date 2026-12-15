@@ -308,7 +308,12 @@ Open-Meteo (https://open-meteo.com) gives today's maximum temperature and rain.
 No key is needed. `get_weather()` in `services/weather.py` runs on the server.
 Calls time out after 5 seconds, and a good answer is kept for 30 minutes.
 If the call fails, is refused for too many requests (429) or has missing data,
-the Dashboard shows "Weather is unavailable right now." and keeps working.
+the Dashboard keeps working. It shows the last good answer if it is less than
+6 hours old, or else "Weather is unavailable right now." After a failure the
+app waits 5 minutes before asking again, so pages are not slowed down.
+
+On the live site Open-Meteo sometimes answers 429, because Render's free plan
+shares its internet address with other apps that use the same free limit.
 
 ## 10. Installation and run
 
